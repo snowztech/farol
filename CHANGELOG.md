@@ -4,6 +4,10 @@ Notable changes to Farol. The format follows [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+## [0.74.0] - 2026-11-28
+
+The file editor and the review's diff use your terminal font, and ⌘+ and ⌘− size them.
+
 ### Added
 
 - Indent guides in the file editor: a faint line at each indent level, so nesting reads at a glance.
@@ -1480,7 +1484,8 @@ The first tagged version. Build it from source with `make install`. Signed downl
 - The search bar's field no longer collapses, and its buttons are centered.
 - Settings controls line up on the same edge.
 
-[Unreleased]: https://github.com/snowztech/farol/compare/v0.73.0...HEAD
+[Unreleased]: https://github.com/snowztech/farol/compare/v0.74.0...HEAD
+[0.74.0]: https://github.com/snowztech/farol/releases/tag/v0.74.0
 [0.73.0]: https://github.com/snowztech/farol/releases/tag/v0.73.0
 [0.72.1]: https://github.com/snowztech/farol/releases/tag/v0.72.1
 [0.72.0]: https://github.com/snowztech/farol/releases/tag/v0.72.0
