@@ -81,3 +81,19 @@ private func status(after events: [AgentEvent]) -> AgentStatus? {
     activity.stop()
     #expect(activity.status == .working)
 }
+
+@Test func saysWhenTheStatusChangedAndNotWhenTheAgentOnlyReports() throws {
+    var activity = AgentActivity()
+    #expect(activity.changed == nil)
+    activity.apply(.working)
+    let started = try #require(activity.changed)
+    // A busy agent reports on every tool call. It is still working since it started.
+    activity.apply(.working)
+    activity.apply(.subagentStart)
+    #expect(activity.changed == started)
+    activity.apply(.waiting)
+    #expect(try #require(activity.changed) >= started)
+    let waiting = activity.changed
+    activity.apply(.waiting)
+    #expect(activity.changed == waiting)
+}

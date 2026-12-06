@@ -1129,9 +1129,11 @@ final class RemoteBridge: ObservableObject {
         store.ordered.flatMap { session in
             let panes = session.panes.terminals
             return panes.map { pane in
-                RemoteSession(id: pane.id, name: session.label(of: pane), branch: session.branch,
-                              status: RemoteStatus(rawValue: "\(session.status(of: pane))") ?? .idle,
-                              agent: session.agent(in: pane), asking: session.asking(in: pane))
+                let status = RemoteStatus(rawValue: "\(session.status(of: pane))") ?? .idle
+                // Only from what an agent said. A bell or a conflict has no time to it, and an idle session needs none.
+                let since = status == .idle ? nil : session.agents[pane.id]?.changed.map { Int($0.timeIntervalSince1970) }
+                return RemoteSession(id: pane.id, name: session.label(of: pane), branch: session.branch, status: status,
+                                     agent: session.agent(in: pane), asking: session.asking(in: pane), since: since)
             }
         }
     }

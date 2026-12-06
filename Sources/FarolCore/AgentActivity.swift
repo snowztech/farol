@@ -20,6 +20,8 @@ public struct AgentActivity: Equatable, Sendable {
     public private(set) var reports = false
     /// When the main agent last said what it does, to tell a stop written after it from one before.
     public private(set) var since: Date?
+    /// When `status` last changed, so a phone can say how long an agent waits. Unlike `since`, a busy agent's reports leave it alone.
+    public private(set) var changed: Date?
 
     public init() {}
 
@@ -30,6 +32,8 @@ public struct AgentActivity: Equatable, Sendable {
     }
 
     public mutating func apply(_ event: AgentEvent) {
+        let before = status
+        defer { if status != before { changed = .now } }
         switch event {
         case .working: main = .working
         case .waiting: main = .waiting
@@ -45,11 +49,13 @@ public struct AgentActivity: Equatable, Sendable {
 
     /// You stopped the agent, which Claude Code runs no hook for. A subagent left running still counts.
     public mutating func stop() {
+        let before = status
         main = nil
+        if status != before { changed = .now }
     }
 
     /// Looking at the session is the acknowledgement, so a finished turn stops showing.
     public mutating func acknowledge() {
-        if status == .done { main = nil }
+        if status == .done { main = nil; changed = .now }
     }
 }
