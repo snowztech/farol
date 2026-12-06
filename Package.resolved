@@ -1,13 +1,13 @@
 {
-  "originHash" : "25ea54fa308e43676785e56f21ad4229401e60902536cd4aeae3f7cdaaf167f4",
+  "originHash" : "c0718338286334337ea3d4cd6691796b27ac0bbfba68bf63074644974044d29e",
   "pins" : [
     {
       "identity" : "farol-remote",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/snowztech/farol-remote",
       "state" : {
-        "revision" : "c03dd6fb1e6b2da4b358e69140647079f4292496",
-        "version" : "0.25.0"
+        "revision" : "74140267238ca3ce259173cd6fdacc73d4924f92",
+        "version" : "0.26.0"
       }
     },
     {
