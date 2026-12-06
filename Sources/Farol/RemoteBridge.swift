@@ -16,6 +16,7 @@ final class RemoteBridge: ObservableObject {
     private static let devicesKey = "remote.devices"
     private static let pushKey = "remote.push"
     private static let activityKey = "remote.activity"
+    private static let unsubscribingKey = "remote.unsubscribing"
     /// Where a phone lands when its own camera scans the code, a page that says to scan from the app. The offer rides after the #, which never reaches that server.
     private static let pairingPage = URL(string: "https://farol.sh/pair")!
 
@@ -62,7 +63,8 @@ final class RemoteBridge: ObservableObject {
     /// Where Apple can reach a paired phone with a notification, as that phone said.
     private struct PushTarget: Codable {
         var device: Data
-        var token: Data
+        /// Nil for a phone that subscribed with the relay, which this Mac then pushes to by `subscription`.
+        var token: Data?
         var sandbox: Bool
         /// What this phone asked to hear about. Nil is everything, which is what a phone that never said gets.
         var notices: [RemoteNotice]?
@@ -70,6 +72,9 @@ final class RemoteBridge: ObservableObject {
         var key: Data?
         /// Where Apple can start a Live Activity on this phone with the app closed. Nil before iOS 17.2.
         var starts: Data?
+        /// The phone's subscriptions at the relay, for notifications and for starting a Live Activity. The relay holds the tokens.
+        var subscription: String?
+        var startsSubscription: String?
     }
 
     /// Phones sent a start and not yet the started activity's address. Another start would only stack a second one.
@@ -82,9 +87,15 @@ final class RemoteBridge: ObservableObject {
     /// Where Apple can reach the Live Activity a phone started, and the sessions it last showed, so only a change is sent.
     private struct ActivityTarget: Codable {
         var device: Data
-        var token: Data
+        var token: Data?
         var sandbox: Bool
+        var subscription: String?
         var shown: [RemoteSession] = []
+    }
+
+    /// Subscriptions of phones removed here that the relay has not yet let go. Sent on every connection until it has.
+    private var unsubscribing = UserDefaults.standard.stringArray(forKey: RemoteBridge.unsubscribingKey) ?? [] {
+        didSet { UserDefaults.standard.set(unsubscribing, forKey: Self.unsubscribingKey) }
     }
 
     private var activityTargets: [ActivityTarget] = [] {
@@ -169,7 +180,7 @@ final class RemoteBridge: ObservableObject {
         connection.onState = { [weak self] up in
             self?.online = up
             // The relay numbers phones again on a new connection, so the old ones mean nothing.
-            if !up { self?.forgetPhones() }
+            if !up { self?.forgetPhones() } else { self?.unsubscribe() }
         }
         self.connection = connection
         connection.start()
@@ -393,6 +404,11 @@ final class RemoteBridge: ObservableObject {
 
     /// Cuts the device off at once: its connection is dropped, and the next one is turned away.
     func remove(_ device: PairedDevice) {
+        // Its notifications end at the relay, so nobody can be notified with them again, from this Mac or any other.
+        let ids = pushTargets.filter { $0.device == device.key }.flatMap { [$0.subscription, $0.startsSubscription] }
+            + activityTargets.filter { $0.device == device.key }.map(\.subscription)
+        unsubscribing = Array(Set(unsubscribing + ids.compactMap { $0 }))
+        unsubscribe()
         devices.removeAll { $0.key == device.key }
         seen[device.key] = nil
         pushTargets.removeAll { $0.device == device.key }
@@ -404,6 +420,19 @@ final class RemoteBridge: ObservableObject {
 
     private func save() {
         UserDefaults.standard.set(try? JSONEncoder().encode(devices), forKey: Self.devicesKey)
+    }
+
+    private func unsubscribe() {
+        unsubscribing.forEach { connection?.send(RelayFrame.unsubscribe($0)) }
+    }
+
+    /// The relay no longer has this subscription: the phone ended it, or Apple dropped its token. Nothing is pushed to it again.
+    private func gone(_ id: String) {
+        for place in pushTargets.indices {
+            if pushTargets[place].subscription == id { pushTargets[place].subscription = nil }
+            if pushTargets[place].startsSubscription == id { pushTargets[place].startsSubscription = nil }
+        }
+        activityTargets.removeAll { $0.subscription == id }
     }
 
     private func paired(_ device: PairedDevice) {
@@ -434,6 +463,10 @@ final class RemoteBridge: ObservableObject {
             let outputs = phone.link.receive(wire, devices: devices, offer: offer)
             phones[id] = phone
             outputs.forEach { handle($0, from: id) }
+        case .saved(let id):
+            unsubscribing.removeAll { $0 == id }
+        case .gone(let id):
+            gone(id)
         case .data(nil, _), .online, .offline:
             break
         }
@@ -476,6 +509,18 @@ final class RemoteBridge: ObservableObject {
         case .notify(let token, let sandbox, let notices, let key, let starts):
             pushTargets.removeAll { $0.device == device.key }
             pushTargets.append(PushTarget(device: device.key, token: token, sandbox: sandbox, notices: notices, key: key, starts: starts))
+        case .subscribed(let alerts, let starts, let activity, let notices, let key):
+            pushTargets.removeAll { $0.device == device.key }
+            pushTargets.append(PushTarget(device: device.key, token: nil, sandbox: false, notices: notices, key: key,
+                                          subscription: alerts, startsSubscription: starts))
+            // The same Live Activity keeps what it last showed, so a new connection sends no update it does not need.
+            let shown = activityTargets.first { $0.device == device.key && $0.subscription == activity }?.shown ?? []
+            activityTargets.removeAll { $0.device == device.key }
+            if let activity {
+                starting.remove(device.key)
+                activityTargets.append(ActivityTarget(device: device.key, token: nil, sandbox: false, subscription: activity, shown: shown))
+            }
+            updateActivities()
         case .activity(let token, let sandbox):
             starting.remove(device.key)
             activityTargets.removeAll { $0.device == device.key }
@@ -1034,7 +1079,11 @@ final class RemoteBridge: ObservableObject {
             let sealed = target.key.flatMap {
                 NoticeBox.seal(RemoteNoticeContent(session: pane.id, name: name, notice: notice, asking: asking), key: $0)
             }
-            connection.send(RelayFrame.push(token: target.token, sandbox: target.sandbox, notice: notice, sealed: sealed))
+            if let id = target.subscription {
+                connection.send(RelayFrame.push(to: id, notice: notice, sealed: sealed))
+            } else if let token = target.token {
+                connection.send(RelayFrame.push(token: token, sandbox: target.sandbox, notice: notice, sealed: sealed))
+            }
         }
     }
 
@@ -1050,16 +1099,25 @@ final class RemoteBridge: ObservableObject {
             let state = RemoteActivityState(sessions, key: key)
             // Urgent only when one more agent waits for you. Apple caps urgent pushes, and the rest can wait for the phone's next wake.
             let urgent = state.waiting > target.shown.filter { $0.status == .waiting || $0.status == .stopped }.count
-            connection.send(RelayFrame.activity(token: target.token, sandbox: target.sandbox, event: state.isQuiet ? .end : .update, urgent: urgent, state: state))
+            let event: RelayFrame.ActivityEvent = state.isQuiet ? .end : .update
+            if let id = target.subscription {
+                connection.send(RelayFrame.activity(to: id, event: event, urgent: urgent, state: state))
+            } else if let token = target.token {
+                connection.send(RelayFrame.activity(token: token, sandbox: target.sandbox, event: event, urgent: urgent, state: state))
+            }
             if state.isQuiet { activityTargets.remove(at: place) } else { activityTargets[place].shown = busy }
         }
         if busy.isEmpty { return starting.removeAll() }
         for target in pushTargets {
-            guard let starts = target.starts, !connected.contains(target.device), !starting.contains(target.device),
+            guard target.starts != nil || target.startsSubscription != nil, !connected.contains(target.device), !starting.contains(target.device),
                   !activityTargets.contains(where: { $0.device == target.device }) else { continue }
             starting.insert(target.device)
             let state = RemoteActivityState(sessions, key: target.key)
-            connection.send(RelayFrame.activity(token: starts, sandbox: target.sandbox, event: .start, urgent: true, state: state))
+            if let id = target.startsSubscription {
+                connection.send(RelayFrame.activity(to: id, event: .start, urgent: true, state: state))
+            } else if let starts = target.starts {
+                connection.send(RelayFrame.activity(token: starts, sandbox: target.sandbox, event: .start, urgent: true, state: state))
+            }
         }
     }
 
