@@ -4,6 +4,23 @@ Notable changes to Farol. The format follows [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+## [0.75.0] - 2026-12-07
+
+Forgetting your Mac on the phone stops its notifications, even while the Mac is asleep, and scroll bars wear your theme.
+
+### Added
+
+- Farol for iPhone shows how long each session has been waiting, working or done, and lists the newest first. Farol now tells it when each session got into its state.
+
+### Changed
+
+- Notifications and the Live Activity reach the phone through subscriptions it keeps with the relay. Farol never holds the phone's notification tokens, and removing a phone in Settings → Remote ends them at once. Phones on an older Farol for iPhone are notified as before.
+- Scroll bars are drawn in your theme: a slim knob in the text's color and no light track, in the file editor, the Markdown preview, the merge editor and every list. When they show is still up to macOS and your settings.
+
+### Fixed
+
+- A phone that forgot your Mac while it was asleep or off kept getting its notifications. With Farol for iPhone 0.3.0 it ends them at the relay, which is always there.
+
 ## [0.74.0] - 2026-11-28
 
 The file editor and the review's diff use your terminal font, and ⌘+ and ⌘− size them.
