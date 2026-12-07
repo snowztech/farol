@@ -46,6 +46,7 @@ struct TaskField: NSViewRepresentable {
         scroll.borderType = .noBorder
         scroll.hasVerticalScroller = true
         scroll.autohidesScrollers = true
+        scroll.useThemeScrollers()
         scroll.documentView = view
         return scroll
     }

@@ -984,6 +984,7 @@ final class MergeTextView: NSTextView {
         scroll.hasVerticalScroller = true
         scroll.hasHorizontalScroller = true
         scroll.autohidesScrollers = true
+        scroll.useThemeScrollers()
         scroll.drawsBackground = true
         scroll.contentView.postsBoundsChangedNotifications = true
     }

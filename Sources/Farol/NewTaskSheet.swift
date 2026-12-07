@@ -314,7 +314,7 @@ struct NewTaskSheet: View {
         // Short ones show whole, long ones scroll, so the sheet stays on screen.
         return ViewThatFits(in: .vertical) {
             text.fixedSize(horizontal: false, vertical: true)
-            ScrollView { text }
+            ScrollView { text.themeScrollers() }
         }
         .frame(maxHeight: 160)
         .sheetField(p, focused: false)
@@ -357,6 +357,7 @@ struct NewTaskSheet: View {
                         }
                     }
                     .padding(6)
+                    .themeScrollers()
                 }
                 .frame(maxHeight: 264)
             }
@@ -415,7 +416,7 @@ struct NewTaskSheet: View {
                 // A few show whole, a long list scrolls, so the sheet stays on screen.
                 ViewThatFits(in: .vertical) {
                     list.fixedSize(horizontal: false, vertical: true)
-                    ScrollView { list }
+                    ScrollView { list.themeScrollers() }
                 }
                 .frame(maxHeight: 200)
                 .padding(6)
@@ -877,6 +878,7 @@ struct WhenChoices: View {
                     }
                 }
                 .padding(6)
+                .themeScrollers()
             }
             .frame(width: 120, height: 240)
             .onAppear { reader.scrollTo(times.last { $0 <= minutes } ?? times.first, anchor: .center) }

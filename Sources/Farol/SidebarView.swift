@@ -65,6 +65,7 @@ struct SidebarView: View {
                 }
                 .padding(8)
                 .animation(Motion.enabled ? .spring(response: 0.32, dampingFraction: 0.86) : nil, value: store.selectedID)
+                .themeScrollers()
             }
             // Only once there is a task, so a new user never meets an empty pane.
             if !scheduler.schedules.isEmpty || !scheduler.unreadable.isEmpty {
@@ -359,6 +360,7 @@ private struct TasksPane: View {
                         ForEach(scheduler.unreadable, id: \.file) { UnreadableRow(unreadable: $0, palette: p) }
                     }
                     .padding(.horizontal, 8)
+                    .themeScrollers()
                 }
                 // As tall as its rows up to four and a half, so it never takes the sessions' room and a cut row says there are more.
                 .frame(height: min(height, 4.5 * Self.rowHeight))

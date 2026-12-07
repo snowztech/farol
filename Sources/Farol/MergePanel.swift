@@ -303,6 +303,7 @@ struct MergePanel: View {
                 }
             }
             .padding(6)
+            .themeScrollers()
         }
     }
 
@@ -379,6 +380,7 @@ struct MergePanel: View {
             } else {
                 ScrollView {
                     DiffText(file: file, colors: p.diff, syntax: p.code).padding(.vertical, 6).padding(.horizontal, 8)
+                    .themeScrollers()
                 }
             }
         }
@@ -767,6 +769,7 @@ private struct ChoiceView: View {
                     ScrollView {
                         DiffText(file: Merge.preview(path, from: base, to: option.result), colors: p.diff, syntax: p.code)
                             .padding(.vertical, 6)
+                        .themeScrollers()
                     }
                 }
             }

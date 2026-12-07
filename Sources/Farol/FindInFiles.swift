@@ -274,6 +274,7 @@ struct FindInFiles: View {
                 }
                 .padding(.horizontal, 6)
                 .padding(.bottom, 8)
+                .themeScrollers()
             }
             .onChange(of: model.active) { _, row in if let row { scroll.scrollTo(row) } }
         }

@@ -428,6 +428,7 @@ struct GraphPanel: View {
                             .padding(.horizontal, 6)
                             .padding(.bottom, 4)
                             .background(ScrollKeeper(key: graph.root, memory: graph.scroll))
+                            .themeScrollers()
                         }
                         .scrollIndicators(.hidden)
                         .onChange(of: graph.scrollTarget?.id) {
@@ -653,6 +654,7 @@ private struct BranchList: View {
                 }
                 .padding(.horizontal, 6)
                 .padding(.bottom, 8)
+                .themeScrollers()
             }
             .scrollIndicators(.hidden)
             .frame(height: min(CGFloat(max(entries.count, 1) + (graph.current == nil ? 1 : 0)) * BranchRow.height + 8, Self.maxHeight))
@@ -1252,6 +1254,7 @@ private struct CommitPane: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 8)
+                .themeScrollers()
             }
             .scrollIndicators(.hidden)
         }

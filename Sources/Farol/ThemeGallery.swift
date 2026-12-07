@@ -181,6 +181,7 @@ struct ThemePanel: View {
             ScrollView {
                 ThemeGallery(query: query, selected: $selected, ghosttyConfig: ghosttyConfig, palette: p, themes: themes, tone: tone)
                     .padding(16)
+                .themeScrollers()
             }
         }
         .font(.system(size: 13))
