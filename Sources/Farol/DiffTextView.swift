@@ -117,6 +117,7 @@ final class DiffScrollView: NSScrollView {
         hasVerticalScroller = false
         autohidesScrollers = true
         scrollerStyle = .overlay
+        useThemeScrollers()
         verticalScrollElasticity = .none
     }
 

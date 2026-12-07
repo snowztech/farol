@@ -232,6 +232,7 @@ private struct InspectorView: View {
                 .padding(.top, 8)
                 .padding(.bottom, 12)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .themeScrollers()
             }
             Rectangle().fill(p.line).frame(height: 1)
             HStack {

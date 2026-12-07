@@ -20,6 +20,7 @@ final class MarkdownView: NSScrollView {
         documentView = text
         hasVerticalScroller = true
         autohidesScrollers = true
+        useThemeScrollers()
         drawsBackground = true
         text.isEditable = false
         text.isSelectable = true

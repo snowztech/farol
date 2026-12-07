@@ -44,6 +44,7 @@ struct LocationPicker: View {
                         }
                     }
                     .padding(6)
+                    .themeScrollers()
                 }
                 .frame(height: min(CGFloat(matches.count) * (Self.rowHeight + 1) + 12, 320))
                 .onChange(of: active) { _, row in scroll.scrollTo(row) }

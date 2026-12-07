@@ -264,6 +264,7 @@ struct FilesPanel: View {
                     }
                     .padding(.horizontal, 6)
                     .padding(.bottom, 8)
+                    .themeScrollers()
                 }
                 // Anywhere in the tree that isn't a row, like the space below it, is the project itself: the same menu as a row, for its root.
                 .contextMenu {

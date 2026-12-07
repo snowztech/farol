@@ -625,6 +625,7 @@ private struct CommitSheet: View {
                         }
                     }
                     .padding(.vertical, 4)
+                    .themeScrollers()
                 }
                 // Five rows show, more scroll, so a big change doesn't push the message off the screen.
                 .frame(height: min(CGFloat(files.count), 5) * 24 + 8)

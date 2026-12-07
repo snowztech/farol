@@ -1228,6 +1228,7 @@ struct ReviewPanel: View {
                         .background(RevealKeeper(request: review.reveal))
                         .background(DiffScrollKeeper(key: review.root, anchors: review.anchors, change: review.notesShape,
                                                      jump: { proxy.scrollTo($0, anchor: .top) }))
+                        .themeScrollers()
                     }
                     .onChange(of: review.reveal) {
                         guard let reveal = review.reveal else { return }

@@ -101,6 +101,7 @@ private struct AlertSheet: View {
                             .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .textSelection(.enabled)
+                        .themeScrollers()
                     }
                     .frame(maxHeight: 260)
                     .fixedSize(horizontal: false, vertical: true)

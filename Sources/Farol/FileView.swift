@@ -223,6 +223,7 @@ final class FileView: NSView {
         scroll.hasVerticalScroller = true
         scroll.hasHorizontalScroller = true
         scroll.autohidesScrollers = true
+        scroll.useThemeScrollers()
         scroll.drawsBackground = true
         scroll.contentView.postsBoundsChangedNotifications = true
         NotificationCenter.default.addObserver(
