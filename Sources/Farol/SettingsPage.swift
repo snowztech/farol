@@ -30,7 +30,6 @@ struct SettingsPage: View {
     @State private var agentSetups: [AgentSetup] = []
     @State private var agentFolders = AgentFolder.find()
     @State private var customAgents = CustomAgent.saved()
-    @State private var removingAgent: CustomAgent?
     @State private var setups: [String: AgentSetup.State] = [:]
     @State private var agentChange: AgentChange?
     @State private var agentError: String?
@@ -400,24 +399,21 @@ struct SettingsPage: View {
             ForEach(Array(agentSetups.enumerated()), id: \.element.id) { agentRow($0.element, in: agentFolders[$0.offset], p) }
             ForEach(customAgents, id: \.name) { agent in
                 Row(title: agent.name, detail: agent.command, mono: true, icon: ToolTile(choice: .custom(agent), size: 26), palette: p) {
-                    PillButton(text: "Added", tip: "Remove…", palette: p) { removingAgent = agent }
+                    AgentFormButton(editing: agent, taken: agentNames, palette: p) { edited in
+                        customAgents = customAgents.map { $0.name == agent.name ? edited : $0 }
+                        CustomAgent.save(customAgents)
+                    } remove: {
+                        customAgents.removeAll { $0.name == agent.name }
+                        CustomAgent.save(customAgents)
+                    }
                 }
             }
             Row(title: "Add an agent", detail: "Any other agent that runs in a terminal, like Gemini CLI, Aider or Amp.", palette: p) {
-                AddAgentButton(taken: AgentChoice.all(folders: agentFolders, custom: customAgents).map(\.label), palette: p) { agent in
+                AgentFormButton(taken: agentNames, palette: p) { agent in
                     customAgents.append(agent)
                     CustomAgent.save(customAgents)
                 }
             }
-        }
-        .alert(item: $removingAgent) { agent in
-            Alert(title: Text("Remove \(agent.name)?"),
-                  message: Text("New Task, farol task and your phone stop offering it. Sessions running it keep going."),
-                  primaryButton: .destructive(Text("Remove")) {
-                      customAgents.removeAll { $0.name == agent.name }
-                      CustomAgent.save(customAgents)
-                  },
-                  secondaryButton: .cancel())
         }
 
         GroupTitle(title: "Agents working together", palette: p)
@@ -732,7 +728,7 @@ struct SettingsPage: View {
                    detail: path ?? "Not found", mono: path != nil, icon: ToolTile(agent: folder.kind, size: 26), palette: p) {
             switch state {
             case .connected:
-                PillButton(text: "Connected", tint: p.done, tip: "Disconnect…", palette: p) { agentChange = AgentChange(agent: agent, connect: false) }
+                ConnectedPill(palette: p) { agentChange = AgentChange(agent: agent, connect: false) }
             case .outdated:
                 HStack(spacing: 12) {
                     SetupState(state: state, palette: p)
@@ -779,6 +775,8 @@ struct SettingsPage: View {
     }
 
     private static let custom = "custom"
+
+    private var agentNames: [String] { AgentChoice.all(folders: agentFolders, custom: customAgents).map(\.label) }
 
     private var isCustomStart: Bool {
         !([""] + agentFolders.map { $0.command() } + customAgents.map(\.command)).contains(agents.startCommand)
@@ -1383,40 +1381,34 @@ private struct SetupState: View {
 }
 
 /// A connected agent, in the same badge as the other states. Disconnecting is rare, so it's behind a click on it, which asks first.
-/// A row's state that undoes itself on a click, like Connected that disconnects. The hover tip says what the click does.
-private struct PillButton: View {
-    let text: String
-    var tint: Color? = nil
-    let tip: String
+private struct ConnectedPill: View {
     let palette: Palette
-    let action: () -> Void
+    let disconnect: () -> Void
 
     @State private var hovering = false
 
     var body: some View {
-        let color = tint ?? palette.muted
-        Button(action: action) {
-            Badge(text: text, tint: color, dot: true, palette: palette)
-                .overlay(Capsule().fill(color.opacity(hovering ? 0.12 : 0)))
+        Button(action: disconnect) {
+            Badge(text: "Connected", tint: palette.done, dot: true, palette: palette)
+                .overlay(Capsule().fill(palette.done.opacity(hovering ? 0.12 : 0)))
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)
         .onClickableHover { hovering = $0 }
-        .hoverTip(tip)
-        .accessibilityLabel("\(text). \(tip.replacingOccurrences(of: "…", with: ""))")
+        .hoverTip("Disconnect…")
+        .accessibilityLabel("Connected. Disconnect")
     }
 }
 
-extension CustomAgent: Identifiable {
-    public var id: String { name }
-}
-
-/// "Add Agent…": a short form in a popover, so the page keeps one row for it and the details show only while you add one.
-private struct AddAgentButton: View {
-    /// Names already in the list, which a new agent can't take.
+/// "Add Agent…", or "Edit…" on an agent you added: a short form in a popover, so the page keeps one row for it.
+/// Editing fills it in and offers Remove, so changing and taking away an agent are in the one place you look.
+private struct AgentFormButton: View {
+    var editing: CustomAgent? = nil
+    /// Names already in the list, which another agent can't take.
     let taken: [String]
     let palette: Palette
-    let add: (CustomAgent) -> Void
+    let save: (CustomAgent) -> Void
+    var remove: (() -> Void)? = nil
 
     @State private var open = false
     @State private var name = ""
@@ -1425,31 +1417,49 @@ private struct AddAgentButton: View {
 
     private var agent: CustomAgent? {
         let agent = CustomAgent(name: name.trimmingCharacters(in: .whitespaces), command: command.trimmingCharacters(in: .whitespaces))
-        guard !agent.name.isEmpty, !agent.command.isEmpty, !taken.contains(agent.name) else { return nil }
+        guard !agent.name.isEmpty, !agent.command.isEmpty, !isTaken else { return nil }
         return agent
     }
 
+    private var isTaken: Bool {
+        let wanted = name.trimmingCharacters(in: .whitespaces)
+        return wanted != editing?.name && taken.contains(wanted)
+    }
+
     var body: some View {
-        ShipButton(title: "Add Agent…", busy: false, palette: palette) { open.toggle() }
-            .popover(isPresented: $open, arrowEdge: .bottom) { form }
+        ShipButton(title: editing == nil ? "Add Agent…" : "Edit…", busy: false, palette: palette) {
+            name = editing?.name ?? ""
+            command = editing?.command ?? ""
+            open.toggle()
+        }
+        .popover(isPresented: $open, arrowEdge: .bottom) { form }
     }
 
     private var form: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Add an agent").font(.system(size: 13, weight: .semibold))
+            Text(editing.map { "Edit \($0.name)" } ?? "Add an agent").font(.system(size: 13, weight: .semibold))
             field("Name", placeholder: "Gemini", text: $name).focused($focused)
             field("Command", placeholder: "gemini", text: $command, mono: true)
-            if taken.contains(name.trimmingCharacters(in: .whitespaces)) {
+            if isTaken {
                 Text("An agent is already called that.").font(.system(size: 11)).foregroundStyle(palette.waiting)
             }
-            Text("A task's prompt goes at the end, or where the command says \"$FAROL_TASK\". It shows as waiting when it rings the bell.")
-                .font(.system(size: 11))
-                .foregroundStyle(palette.muted)
-                .fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 6) {
+                Text("A new task runs this command with what to do added at the end. To put it elsewhere, write \"$FAROL_TASK\" there, as in gemini -i \"$FAROL_TASK\".")
+                Text("Its dot turns yellow when it rings the terminal bell. Farol knows nothing else about it.")
+            }
+            .font(.system(size: 11))
+            .foregroundStyle(palette.muted)
+            .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 8) {
+                if let remove {
+                    ShipButton(title: "Remove", busy: false, palette: palette) {
+                        open = false
+                        remove()
+                    }
+                }
                 Spacer(minLength: 0)
                 ShipButton(title: "Cancel", busy: false, palette: palette) { open = false }
-                ShipButton(title: "Add", busy: agent == nil, palette: palette, action: submit)
+                ShipButton(title: editing == nil ? "Add" : "Save", busy: agent == nil, palette: palette, action: submit)
                     .keyboardShortcut(.defaultAction)
             }
         }
@@ -1474,9 +1484,7 @@ private struct AddAgentButton: View {
 
     private func submit() {
         guard let agent else { return NSSound.beep() }
-        add(agent)
-        name = ""
-        command = ""
+        save(agent)
         open = false
     }
 }
