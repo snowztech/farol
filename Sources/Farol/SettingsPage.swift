@@ -741,11 +741,9 @@ struct SettingsPage: View {
                     SetupState(state: state, palette: p)
                     ShipButton(title: "Update", busy: false, palette: p) { change(agent, connect: true) }
                 }
+            // The button says it isn't connected. A badge beside it would say so twice.
             case .disconnected:
-                HStack(spacing: 12) {
-                    SetupState(state: state, palette: p)
-                    ShipButton(title: "Connect", busy: false, palette: p) { agentChange = AgentChange(agent: agent, connect: true) }
-                }
+                ShipButton(title: "Connect", busy: false, palette: p) { agentChange = AgentChange(agent: agent, connect: true) }
             }
         }
     }
