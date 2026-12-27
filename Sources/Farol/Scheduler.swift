@@ -114,7 +114,8 @@ final class Scheduler: ObservableObject {
         guard let agent = AgentChoice.choice(schedule.agent, in: AgentChoice.all()) else {
             return update(id) { saved in
                 saved.since = now
-                saved.failure = "No agent is connected. Connect one in Settings → Agents."
+                saved.failure = AgentChoice.customName(saved.agent).map { "\($0) is no longer in Settings → Agents. Add it again with that name to run this task." }
+                    ?? "No agent is connected. Connect one in Settings → Agents."
                 saved.record(.init(started: now, failure: saved.failure))
             }
         }

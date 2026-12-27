@@ -44,8 +44,15 @@ public enum AgentChoice: Hashable {
     public var id: String {
         switch self {
         case .folder(let folder): folder.id
-        case .custom(let agent): "custom:" + agent.name
+        case .custom(let agent): Self.customPrefix + agent.name
         }
+    }
+
+    static let customPrefix = "custom:"
+
+    /// The name of the added agent `saved` stands for, removed or not. Nil for one of Farol's.
+    public static func customName(_ saved: String) -> String? {
+        saved.hasPrefix(customPrefix) ? String(saved.dropFirst(customPrefix.count)) : nil
     }
 
     public var label: String {
@@ -105,8 +112,10 @@ public enum AgentChoice: Hashable {
     }
 
     /// The agent saved as the last choice, or the first folder when it is gone, as `AgentFolder.choice` does.
+    /// Nil for an added agent that was removed or renamed: another agent would run a task written for its flags or its tool.
     public static func choice(_ saved: String, in choices: [AgentChoice]) -> AgentChoice? {
         if let found = choices.first(where: { $0.id == saved }) { return found }
+        if customName(saved) != nil { return nil }
         let folders = choices.compactMap { if case .folder(let folder) = $0 { folder } else { nil } }
         return AgentFolder.choice(saved, in: folders).map(AgentChoice.folder) ?? choices.first
     }

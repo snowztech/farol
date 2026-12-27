@@ -51,7 +51,7 @@ struct EditTaskSheet: View {
         guard let window, window.attachedSheet == nil else { return }
         let choice = AgentChoice.choice(schedule.agent, in: AgentChoice.all())
         let sheet = NSWindow(contentRect: .zero, styleMask: [.titled, .fullSizeContentView], backing: .buffered, defer: true)
-        let view = EditTaskSheet(schedule: schedule, agent: choice?.label ?? schedule.agent,
+        let view = EditTaskSheet(schedule: schedule, agent: choice?.label ?? AgentChoice.customName(schedule.agent).map { "\($0), no longer in Settings" } ?? schedule.agent,
                                  kind: choice?.kind ?? AgentFolder.kind(of: schedule.agent), palette: palette, save: save,
                                  close: { [weak window, weak sheet] in sheet.map { window?.endSheet($0) } })
         let host = NSHostingController(rootView: view)
