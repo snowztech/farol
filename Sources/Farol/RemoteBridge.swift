@@ -1130,8 +1130,9 @@ final class RemoteBridge: ObservableObject {
             let panes = session.panes.terminals
             return panes.map { pane in
                 let status = RemoteStatus(rawValue: "\(session.status(of: pane))") ?? .idle
-                // Only from what an agent said. A bell or a conflict has no time to it, and an idle session needs none.
-                let since = status == .idle ? nil : session.agents[pane.id]?.changed.map { Int($0.timeIntervalSince1970) }
+                // Only from what an agent said. A bell or a conflict has no time to it.
+                // An idle session says when its agent last worked, not when you last looked at it.
+                let since = (status == .idle ? session.lastWorked(in: pane.id) : session.agents[pane.id]?.changed).map { Int($0.timeIntervalSince1970) }
                 return RemoteSession(id: pane.id, name: session.label(of: pane), branch: session.branch, status: status,
                                      agent: session.agent(in: pane), asking: session.asking(in: pane), since: since)
             }

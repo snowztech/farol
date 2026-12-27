@@ -139,6 +139,29 @@ public final class Transcript {
         ClaudeLog.stopped(log: log, since: since)
     }
 
+    /// When the last turn in an agent's log was written, for a session idle since before Farol started.
+    /// The file's own date does not say: resuming a conversation writes to its log without a turn.
+    public static func lastTurn(log: String) -> Date? {
+        guard let file = FileHandle(forReadingAtPath: log) else { return nil }
+        defer { try? file.close() }
+        // Claude Code adds records of its own after the last turn, up to 200 KB of them in a log resumed many times.
+        let window: UInt64 = 256 << 10
+        guard let end = try? file.seekToEnd() else { return nil }
+        try? file.seek(toOffset: end > window ? end - window : 0)
+        guard let tail = try? file.readToEnd() else { return nil }
+        let dates = ISO8601DateFormatter()
+        dates.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        // What Claude Code, Codex and Pi call a turn's records.
+        let turns: Set = ["user", "assistant", "response_item", "event_msg", "message"]
+        for line in tail.split(separator: UInt8(ascii: "\n")).reversed() {
+            guard let record = (try? JSONSerialization.jsonObject(with: Data(line))) as? [String: Any],
+                  let type = record["type"] as? String, turns.contains(type),
+                  let written = (record["timestamp"] as? String).flatMap(dates.date(from:)) else { continue }
+            return written
+        }
+        return nil
+    }
+
     /// Long enough for any edit worth reading on a phone, short enough to travel in one message.
     static func limit(_ text: String, to bytes: Int = 20_000) -> String {
         guard text.utf8.count > bytes else { return text }

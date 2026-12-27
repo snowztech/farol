@@ -181,6 +181,21 @@ final class Session: ObservableObject, Identifiable {
         return .idle
     }
 
+    /// When a pane's agent last worked, so a phone can list idle sessions by it. Its log answers after a restart, or once the agent ended.
+    /// Nil for a pane that had no agent.
+    func lastWorked(in pane: UUID) -> Date? {
+        if let since = agents[pane]?.since { return since }
+        guard let log = (logs[pane] ?? conversations[pane])?.log,
+              let written = (try? FileManager.default.attributesOfItem(atPath: log))?[.modificationDate] as? Date else { return nil }
+        if let kept = lastTurns[pane], kept.log == log, kept.written == written { return kept.turn }
+        let turn = Transcript.lastTurn(log: log)
+        lastTurns[pane] = (log, written, turn)
+        return turn
+    }
+
+    /// The last turn read from each pane's log, so a list sent often reads a log again only once it was written to.
+    private var lastTurns: [UUID: (log: String, written: Date, turn: Date?)] = [:]
+
     /// A pane as it shows on its own, to a phone or an agent. A tab of one pane is the tab, as the sidebar shows it.
     func status(of terminal: TerminalView) -> Activity {
         panes.terminals.count == 1 ? activity : activity(of: terminal.id)
