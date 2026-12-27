@@ -408,7 +408,7 @@ struct SettingsPage: View {
                     }
                 }
             }
-            Row(title: "Add an agent", detail: "Any other agent that runs in a terminal, like Gemini CLI, Aider or Amp.", palette: p) {
+            Row(title: "Add an agent", detail: "Another agent, like Gemini CLI or Amp, or one above with your own flags, like claude --model opus.", palette: p) {
                 AgentFormButton(taken: agentNames, palette: p) { agent in
                     customAgents.append(agent)
                     CustomAgent.save(customAgents)
@@ -1416,7 +1416,7 @@ private struct AgentFormButton: View {
     @FocusState private var focused: Bool
 
     private var agent: CustomAgent? {
-        let agent = CustomAgent(name: name.trimmingCharacters(in: .whitespaces), command: command.trimmingCharacters(in: .whitespaces))
+        let agent = typed
         guard !agent.name.isEmpty, !agent.command.isEmpty, !isTaken else { return nil }
         return agent
     }
@@ -1443,13 +1443,7 @@ private struct AgentFormButton: View {
             if isTaken {
                 Text("An agent is already called that.").font(.system(size: 11)).foregroundStyle(palette.waiting)
             }
-            VStack(alignment: .leading, spacing: 6) {
-                Text("A new task runs this command with what to do added at the end. To put it elsewhere, write \"$FAROL_TASK\" there, as in gemini -i \"$FAROL_TASK\".")
-                Text("Its dot turns yellow when it rings the terminal bell. Farol knows nothing else about it.")
-            }
-            .font(.system(size: 11))
-            .foregroundStyle(palette.muted)
-            .fixedSize(horizontal: false, vertical: true)
+            if !typed.command.isEmpty { preview }
             HStack(spacing: 8) {
                 if let remove {
                     ShipButton(title: "Remove", busy: false, palette: palette) {
@@ -1470,6 +1464,30 @@ private struct AgentFormButton: View {
         .background(palette.background)
         .onAppear { focused = true }
         .onExitCommand { open = false }
+    }
+
+    private var typed: CustomAgent {
+        CustomAgent(name: name.trimmingCharacters(in: .whitespaces), command: command.trimmingCharacters(in: .whitespaces))
+    }
+
+    /// What a task will run, so where the prompt lands is seen, not explained. Then what Farol will know of it.
+    private var preview: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("A new task runs").foregroundStyle(palette.muted)
+            Text(typed.preview(task: "Fix the login bug"))
+                .font(.system(size: 11, design: .monospaced))
+                .textSelection(.enabled)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 6)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: 6).fill(palette.surface))
+            Text("Prompt in the wrong place? Write $FAROL_TASK where it goes.").foregroundStyle(palette.muted)
+            Text(typed.kind.map { "It reports working, waiting and done like \($0.title), once that's connected above." }
+                ?? "Its dot turns yellow only when it rings the terminal bell.")
+                .foregroundStyle(palette.muted)
+        }
+        .font(.system(size: 11))
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     private func field(_ label: String, placeholder: String, text: Binding<String>, mono: Bool = false) -> some View {

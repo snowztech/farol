@@ -49,3 +49,17 @@ private let aider = CustomAgent(name: "Aider", command: "aider --model sonnet")
     CustomAgent.save([gemini, aider], in: defaults)
     #expect(CustomAgent.saved(in: defaults) == [gemini, aider])
 }
+
+@Test func aCommandThatStartsAKnownAgentIsThatAgent() {
+    #expect(CustomAgent(name: "Opus", command: "claude --model opus").kind == .claude)
+    #expect(CustomAgent(name: "Work", command: "CODEX_HOME=~/.codex-work /opt/homebrew/bin/codex").kind == .codex)
+    #expect(AgentChoice.custom(CustomAgent(name: "Opus", command: "claude --model opus")).kind == .claude)
+    #expect(gemini.kind == nil)
+    #expect(CustomAgent(name: "Claudish", command: "claude-wrapper").kind == nil)
+}
+
+@Test func thePreviewShowsWhereTheTaskGoes() {
+    #expect(aider.preview(task: "Fix it") == "aider --model sonnet \"Fix it\"")
+    #expect(gemini.preview(task: "Fix it") == "gemini -i \"Fix it\"")
+    #expect(CustomAgent(name: "Bare", command: "agent --prompt $FAROL_TASK").preview(task: "Fix it") == "agent --prompt \"Fix it\"")
+}

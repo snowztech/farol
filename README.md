@@ -102,7 +102,7 @@ When an agent waits or finishes while Farol is in the background, you get a noti
 
 **OpenCode and Pi:** click **Connect** and Farol adds one plugin file, `~/.config/opencode/plugins/farol.js` or `~/.pi/agent/extensions/farol.ts`, plus the same skill. Restart open sessions to load it. OpenCode reports working, done, and what a permission or a question asks. Pi reports working and done, and the phone reads its conversation. Farol keeps the plugin up to date and **Disconnect** removes it. They show in Settings once their config folder exists.
 
-**Other agents**, like Gemini CLI, Aider or Amp, are added in Settings → Agents → Other agents by the command that starts them. They show up in New Task, tasks for later, `farol task --agent` and the phone, next to the agents above. A task goes last on the command, or where it says `"$FAROL_TASK"`, like `gemini -i "$FAROL_TASK"`. They can report with `"$FAROL_CLI" status working|waiting|done|clear`, which Farol makes available in every session. Agents that ring the terminal bell show as waiting without any setup.
+**Other agents**, like Gemini CLI, Aider or Amp, are added in Settings → Agents → Add an agent by the command that starts them. So is one of the agents above with your own flags, like `claude --model opus`, which keeps its full status. They show up in New Task, tasks for later, `farol task --agent` and the phone, next to the agents above. A task goes last on the command, or where it says `"$FAROL_TASK"`, like `gemini -i "$FAROL_TASK"`. They can report with `"$FAROL_CLI" status working|waiting|done|clear`, which Farol makes available in every session. Agents that ring the terminal bell show as waiting without any setup.
 
 <details>
 <summary>Add Farol support to your agent</summary>

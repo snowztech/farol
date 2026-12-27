@@ -11,6 +11,20 @@ public struct CustomAgent: Codable, Hashable, Sendable {
         self.command = command
     }
 
+    /// The agent Farol knows that the command starts, like Claude Code for `claude --model opus`. It still reports through its own hooks.
+    public var kind: AgentFolder.Kind? {
+        let program = command.split(separator: " ").first { !$0.contains("=") }
+        return program.flatMap { AgentFolder.Kind(rawValue: URL(fileURLWithPath: String($0)).lastPathComponent) }
+    }
+
+    /// What a new task runs, with `task` where it goes, shown while the command is typed.
+    public func preview(task: String) -> String {
+        let variable = "$" + NewTask.variable
+        let quoted = "\"\(task)\""
+        guard command.contains(variable) else { return command + " " + quoted }
+        return command.replacingOccurrences(of: "\"\(variable)\"", with: quoted).replacingOccurrences(of: variable, with: quoted)
+    }
+
     static let key = "agents.custom"
 
     public static func saved(in defaults: UserDefaults = .standard) -> [CustomAgent] {
@@ -41,10 +55,12 @@ public enum AgentChoice: Hashable {
         }
     }
 
-    /// Nil for an agent added by its command, which Farol knows nothing else about.
+    /// Nil for an added agent whose command starts none Farol knows.
     public var kind: AgentFolder.Kind? {
-        if case .folder(let folder) = self { return folder.kind }
-        return nil
+        switch self {
+        case .folder(let folder): folder.kind
+        case .custom(let agent): agent.kind
+        }
     }
 
     /// As a task saves it. The default folder is saved as its kind, as older versions did.
