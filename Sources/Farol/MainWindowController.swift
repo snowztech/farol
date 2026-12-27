@@ -172,7 +172,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         }
         settingsView = hosting(SettingsPage(
             settings: settings, agents: agents, worktrees: worktrees, state: state, updates: updates, remote: remote,
-            remoteServers: servers, serverCommands: serverCommands,
+            remoteServers: servers, serverCommands: serverCommands, scheduler: scheduler,
             runInTerminal: { [weak self] command in
                 guard let self else { return }
                 if state.showingSettings { toggleSettings() }

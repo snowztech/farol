@@ -15,6 +15,8 @@ struct SettingsPage: View {
     @ObservedObject var remote: RemoteBridge
     @ObservedObject var remoteServers: ServerLinks
     let serverCommands: ServerCommands
+    /// Not observed: only an added agent's Edit popover reads it, as it opens.
+    let scheduler: Scheduler
     /// Opens a session with a command typed in, for setting up a tool that asks questions.
     let runInTerminal: (String) -> Void
 
@@ -30,6 +32,8 @@ struct SettingsPage: View {
     @State private var agentSetups: [AgentSetup] = []
     @State private var agentFolders = AgentFolder.find()
     @State private var customAgents = CustomAgent.saved()
+    /// The New Task sheet's last choice, kept on an added agent you rename.
+    @AppStorage("newTask.agent") private var newTaskAgent = AgentFolder.Kind.claude.rawValue
     @State private var setups: [String: AgentSetup.State] = [:]
     @State private var agentChange: AgentChange?
     @State private var agentError: String?
@@ -399,16 +403,19 @@ struct SettingsPage: View {
             ForEach(Array(agentSetups.enumerated()), id: \.element.id) { agentRow($0.element, in: agentFolders[$0.offset], p) }
             ForEach(customAgents, id: \.name) { agent in
                 Row(title: agent.name, detail: agent.command, mono: true, icon: ToolTile(choice: .custom(agent), size: 26), palette: p) {
-                    AgentFormButton(editing: agent, taken: agentNames, palette: p) { edited in
+                    AgentFormButton(editing: agent, taken: agentNames, tasks: { scheduler.tasks(on: AgentChoice.custom(agent).id) },
+                                    palette: p) { edited in
                         customAgents = customAgents.map { $0.name == agent.name ? edited : $0 }
                         CustomAgent.save(customAgents)
+                        scheduler.moveTasks(from: AgentChoice.custom(agent).id, to: AgentChoice.custom(edited).id)
+                        if newTaskAgent == AgentChoice.custom(agent).id { newTaskAgent = AgentChoice.custom(edited).id }
                     } remove: {
                         customAgents.removeAll { $0.name == agent.name }
                         CustomAgent.save(customAgents)
                     }
                 }
             }
-            Row(title: "Add an agent", detail: "Another agent, like Gemini CLI or Amp, or one above with your own flags, like claude --model opus.", palette: p) {
+            Row(title: "Add an agent", detail: "Any other terminal agent, or one above with your own flags.", palette: p) {
                 AgentFormButton(taken: agentNames, palette: p) { agent in
                     customAgents.append(agent)
                     CustomAgent.save(customAgents)
@@ -1406,6 +1413,8 @@ private struct AgentFormButton: View {
     var editing: CustomAgent? = nil
     /// Names already in the list, which another agent can't take.
     let taken: [String]
+    /// The tasks for later that run on the agent being edited.
+    var tasks: () -> [String] = { [] }
     let palette: Palette
     let save: (CustomAgent) -> Void
     var remove: (() -> Void)? = nil
@@ -1413,6 +1422,7 @@ private struct AgentFormButton: View {
     @State private var open = false
     @State private var name = ""
     @State private var command = ""
+    @State private var using: [String] = []
     @FocusState private var focused: Bool
 
     private var agent: CustomAgent? {
@@ -1430,6 +1440,7 @@ private struct AgentFormButton: View {
         ShipButton(title: editing == nil ? "Add Agent…" : "Edit…", busy: false, palette: palette) {
             name = editing?.name ?? ""
             command = editing?.command ?? ""
+            using = tasks()
             open.toggle()
         }
         .popover(isPresented: $open, arrowEdge: .bottom) { form }
@@ -1438,12 +1449,20 @@ private struct AgentFormButton: View {
     private var form: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(editing.map { "Edit \($0.name)" } ?? "Add an agent").font(.system(size: 13, weight: .semibold))
-            field("Name", placeholder: "Gemini", text: $name).focused($focused)
-            field("Command", placeholder: "gemini", text: $command, mono: true)
+            field("Name", placeholder: "Amp", text: $name).focused($focused)
+            field("Command", placeholder: "amp", text: $command, mono: true)
             if isTaken {
                 Text("An agent is already called that.").font(.system(size: 11)).foregroundStyle(palette.waiting)
             }
             if !typed.command.isEmpty { preview }
+            if !using.isEmpty {
+                Text(using.count == 1
+                    ? "The task \(using[0]) uses this agent. It follows a new name, and stops if you remove the agent."
+                    : "The tasks \(ListFormatter.localizedString(byJoining: using)) use this agent. They follow a new name, and stop if you remove the agent.")
+                    .font(.system(size: 11))
+                    .foregroundStyle(palette.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             HStack(spacing: 8) {
                 if let remove {
                     ShipButton(title: "Remove", busy: false, palette: palette) {

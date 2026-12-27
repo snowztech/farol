@@ -88,6 +88,18 @@ final class Scheduler: ObservableObject {
         retime(id, weekdays: weekdays, once: once, hour: hour, minute: minute)
     }
 
+    /// The names of the tasks that run on the agent saved as `agent`.
+    func tasks(on agent: String) -> [String] {
+        schedules.filter { $0.agent == agent }.map(\.name)
+    }
+
+    /// Keeps tasks on an agent you renamed, by moving them to its new id.
+    func moveTasks(from old: String, to new: String) {
+        for schedule in schedules where schedule.agent == old {
+            update(schedule.id) { $0.agent = new }
+        }
+    }
+
     func allow(_ id: String) {
         update(id) { $0.allowed = true }
     }
