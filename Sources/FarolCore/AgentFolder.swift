@@ -5,7 +5,7 @@ public struct AgentFolder: Equatable, Hashable {
     /// Every agent Farol knows. What differs between them is answered here, so adding one starts with a case.
     /// The compiler then names each place that has to say how the new agent does it.
     public enum Kind: String, CaseIterable {
-        case claude, codex, opencode, pi
+        case claude, codex, opencode, pi, copilot
 
         public var title: String {
             switch self {
@@ -13,6 +13,7 @@ public struct AgentFolder: Equatable, Hashable {
             case .codex: "Codex"
             case .opencode: "OpenCode"
             case .pi: "Pi"
+            case .copilot: "Copilot CLI"
             }
         }
 
@@ -22,6 +23,7 @@ public struct AgentFolder: Equatable, Hashable {
             case .codex: "CODEX_HOME"
             case .opencode: "OPENCODE_CONFIG_DIR"
             case .pi: "PI_CODING_AGENT_DIR"
+            case .copilot: "COPILOT_HOME"
             }
         }
 
@@ -32,6 +34,7 @@ public struct AgentFolder: Equatable, Hashable {
             case .codex: ".codex"
             case .opencode: ".config/opencode"
             case .pi: ".pi/agent"
+            case .copilot: ".copilot"
             }
         }
 
@@ -41,6 +44,8 @@ public struct AgentFolder: Equatable, Hashable {
             case .claude, .pi: "settings.json"
             case .codex: "config.toml"
             case .opencode: "opencode.json"
+            // A folder: Copilot CLI writes no settings file until one is changed, but keeps every conversation here.
+            case .copilot: "session-state"
             }
         }
 
@@ -62,18 +67,25 @@ public struct AgentFolder: Equatable, Hashable {
         }
 
         /// What starts it on a first prompt, already quoted for a shell. OpenCode reads a bare word as the project to open.
+        /// Copilot CLI answers a bare prompt once and quits, so `-i` keeps it open.
         func prompt(_ quoted: String) -> [String] {
-            (self == .opencode ? ["--prompt"] : []) + [quoted]
+            switch self {
+            case .opencode: ["--prompt", quoted]
+            case .copilot: ["-i", quoted]
+            case .claude, .codex, .pi: [quoted]
+            }
         }
 
         /// What picks a conversation up where it stopped, as words for a shell.
         func resume(_ id: String) -> [String] {
-            let flag = switch self {
-            case .claude: "--resume"
-            case .codex: "resume"
-            case .opencode, .pi: "--session"
+            let quoted = NewTask.shellQuoted(id)
+            return switch self {
+            case .claude: ["--resume", quoted]
+            case .codex: ["resume", quoted]
+            case .opencode, .pi: ["--session", quoted]
+            // Its id is optional, so it has to be joined to the flag.
+            case .copilot: ["--resume=" + quoted]
             }
-            return [flag, NewTask.shellQuoted(id)]
         }
 
         /// An app opened from the Finder doesn't get the shell's PATH, so the agent is looked for where its installers put it.
@@ -94,13 +106,15 @@ public struct AgentFolder: Equatable, Hashable {
     }
 
     /// The folder a conversation's log is in: `<folder>/projects/<project>/<id>.jsonl` for Claude Code, `<folder>/sessions/<y>/<m>/<d>/<file>.jsonl` for Codex.
-    /// Pi writes `<folder>/sessions/<project>/<file>.jsonl`.
+    /// Pi writes `<folder>/sessions/<project>/<file>.jsonl`, Copilot CLI `<folder>/session-state/<id>/events.jsonl`.
     /// Read by position, so a config folder that is itself inside a `projects` or `sessions` folder isn't mistaken for the other agent.
     public init?(log: String) {
         let file = URL(fileURLWithPath: log)
         // Rebuilt from the path, which drops the trailing slash that would make it unequal to the same folder found elsewhere.
         func up(_ levels: Int) -> URL { URL(fileURLWithPath: (0..<levels).reduce(file) { url, _ in url.deletingLastPathComponent() }.path) }
-        if up(2).lastPathComponent == "projects" {
+        if up(2).lastPathComponent == "session-state" {
+            self.init(kind: .copilot, directory: up(3))
+        } else if up(2).lastPathComponent == "projects" {
             self.init(kind: .claude, directory: up(3))
         } else if up(4).lastPathComponent == "sessions" {
             self.init(kind: .codex, directory: up(5))

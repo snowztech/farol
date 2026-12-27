@@ -80,7 +80,7 @@ public enum CommitMessage {
                        "--no-session-persistence", "--output-format", "text"]
         // ponytail: not tried against a real Codex yet. "-" reads the prompt from stdin, read-only keeps it from editing.
         case .codex: ["exec", "--sandbox", "read-only", "--skip-git-repo-check", "-"]
-        case .opencode, .pi: nil
+        case .opencode, .pi, .copilot: nil
         }
     }
 

@@ -1,11 +1,13 @@
 import Foundation
 
-/// Connects an agent that loads plugins from a folder, like OpenCode and Pi, with one file of Farol's there.
+/// Connects an agent that loads plugins or hooks from a folder, like OpenCode, Pi and Copilot CLI, with one file of Farol's there.
 /// The plugin calls `farol status` with flags, the way any agent can report, so nothing about it is particular to Farol's socket.
 /// Farol owns the file: it rewrites it when its text changes and removes it on Disconnect.
 public struct AgentPlugin {
     public let file: URL
     public let text: String
+    /// What the file is, in Settings' words: a plugin, or a hooks file for an agent that loads a folder of them.
+    public var noun = "plugin"
 
     public static func opencode(in folder: AgentFolder) -> AgentPlugin {
         AgentPlugin(file: folder.directory.appendingPathComponent("plugins/farol.js"), text: opencode)
@@ -13,6 +15,11 @@ public struct AgentPlugin {
 
     public static func pi(in folder: AgentFolder) -> AgentPlugin {
         AgentPlugin(file: folder.directory.appendingPathComponent("extensions/farol.ts"), text: pi)
+    }
+
+    /// Copilot CLI loads every hooks file in its `hooks` folder, so Farol's is one of its own beside yours.
+    public static func copilot(in folder: AgentFolder) -> AgentPlugin {
+        AgentPlugin(file: folder.directory.appendingPathComponent("hooks/farol.json"), text: copilot, noun: "hooks file")
     }
 
     public var isInstalled: Bool { FileManager.default.fileExists(atPath: file.path) }
@@ -59,6 +66,31 @@ public struct AgentPlugin {
         // It tells Farol what \(agent) does in this pane, with `farol status`, and does nothing outside Farol.
         """
     }
+
+    /// Its Claude Code names, which give the input Claude Code's field names, like `prompt`, `session_id` and `transcript_path`.
+    /// The subagent events are only documented under their own names.
+    /// A permission prompt and a question show as a notification. `permissionRequest` also fires for a tool that won't ask.
+    static let copilot: String = {
+        let events: [(name: String, status: String, matcher: String?)] = [
+            ("SessionStart", "start", nil),
+            ("UserPromptSubmit", "working", nil),
+            ("PostToolUse", "working", nil),
+            ("Notification", "waiting", "permission_prompt|elicitation_dialog"),
+            ("Stop", "done", nil),
+            ("SessionEnd", "clear", nil),
+            ("subagentStart", "subagent-start", nil),
+            ("subagentStop", "subagent-stop", nil),
+        ]
+        var hooks: [String: [[String: String]]] = [:]
+        for event in events {
+            var hook = ["type": "command", "bash": AgentHooks.command(event.status)]
+            if let matcher = event.matcher { hook["matcher"] = matcher }
+            hooks[event.name, default: []].append(hook)
+        }
+        let settings: [String: Any] = ["version": 1, "hooks": hooks]
+        let data = (try? JSONSerialization.data(withJSONObject: settings, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])) ?? Data()
+        return String(decoding: data, as: UTF8.self) + "\n"
+    }()
 
     static let opencode = header("OpenCode") + "\n" + report + """
 
