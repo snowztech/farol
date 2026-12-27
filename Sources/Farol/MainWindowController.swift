@@ -824,8 +824,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
                 terminal.pasteText(prompt)
             })
         }
-        choices += AgentFolder.find().map { folder in
-            ("Start \(folder.label)", { [weak self] in self?.runAfterMerge(folder.command(task: prompt)) })
+        choices += AgentChoice.all().map { agent in
+            ("Start \(agent.label)", { [weak self] in self?.runAfterMerge(agent.command(task: prompt)) })
         }
         if choices.count == 1 { return choices[0].run() }
         let menu = NSMenu()
@@ -1217,11 +1217,11 @@ extension MainWindowController {
     fileprivate func agentsToStart() -> [ReviewAgent] {
         guard let session = store.selected, !session.isRemote, let checkout = session.checkout,
               !sessions(sharing: session).contains(where: { runningAgent(in: $0) != nil }) else { return [] }
-        let folders = AgentFolder.find()
-        let yours = folders.filter { $0.command() == agents.startCommand }
-        return (yours + folders.filter { folder in !yours.contains { $0.id == folder.id } }).map { folder in
-            ReviewAgent(name: folder.label, kind: folder.kind, refusal: nil, starts: true) { [weak self] prompt in
-                let (run, environment) = SessionStore.hidden(folder.command(task: prompt))
+        let choices = AgentChoice.all()
+        let yours = choices.filter { $0.command == agents.startCommand }
+        return (yours + choices.filter { choice in !yours.contains { $0.id == choice.id } }).map { choice in
+            ReviewAgent(name: choice.label, kind: choice.kind, refusal: nil, starts: true) { [weak self] prompt in
+                let (run, environment) = SessionStore.hidden(choice.command(task: prompt))
                 self?.store.create(directory: checkout, run: run, environment: environment, select: false)
             }
         }

@@ -559,7 +559,7 @@ final class SessionStore: ObservableObject {
     /// An agent on `task` in a new worktree of the repository each of `directories` is in, on a branch no other has, with the task as its first prompt.
     /// Several get a task folder, as New Task makes. What `farol task`, the phone and a schedule start, a schedule naming the `branch`.
     /// `done` gets the session and its branch, which the session itself learns only once git answers.
-    func startTask(_ task: String, in directories: [String], with agent: AgentFolder, branch named: String? = nil, copyEnvironmentFiles: Bool,
+    func startTask(_ task: String, in directories: [String], with agent: AgentChoice, branch named: String? = nil, copyEnvironmentFiles: Bool,
                    fromDefaultBranch: Bool = false, select: Bool, done: @escaping (Result<(session: Session, branch: String), Error>) -> Void) {
         DispatchQueue.global(qos: .userInitiated).async {
             let roots = directories.map { Git.repoRoot(of: $0) }
@@ -574,7 +574,7 @@ final class SessionStore: ObservableObject {
             }
             let branch = named.map { NewTask.freeBranch(named: $0, taken: taken) } ?? NewTask.freeBranch(for: task, taken: taken)
             DispatchQueue.main.async { [weak self] in
-                self?.createWorktreeSession(branch: branch, from: repos, run: agent.command() + " \"$\(NewTask.variable)\"",
+                self?.createWorktreeSession(branch: branch, from: repos, run: agent.taskCommand,
                                             environment: [NewTask.variable: task], copyEnvironmentFiles: copyEnvironmentFiles,
                                             fromDefaultBranch: fromDefaultBranch, select: select) {
                     if case .success(let session) = $0 { session.prompts[session.panes.focused.id] = task }

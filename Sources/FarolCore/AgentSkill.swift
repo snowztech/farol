@@ -74,7 +74,7 @@ public struct AgentSkill {
     The `farol` command, in every Farol pane, drives Farol. Where `farol` is not found, `"$FAROL_CLI"` is the same command.
 
     - `farol sessions` lists the sessions: id, status, name, agent and branch, and what one that waits asks. `(you)` marks your own. `--json` gives every field.
-    - `farol task <what to do> [--agent claude|codex] [--repo <folder>]` starts an agent on the task in a new worktree of this repository, on a new branch, and prints its session. It opens beside the user's, without taking their window.
+    - `farol task <what to do> [--agent <name>] [--repo <folder>]` starts an agent on the task, `claude`, `codex`, `opencode`, `pi` or one the user added in Settings → Agents, in a new worktree of this repository, on a new branch, and prints its session. It opens beside the user's, without taking their window.
     - `farol wait <session>` returns once that session's agent is done or needs someone, after 9 minutes at most. Exit code 2 means it still works: run it again.
     - `farol read <session>` prints its agent's last message.
     - `farol send <session> <message>` types a message to its agent. Farol refuses one that waits for someone, since that answer is the user's.

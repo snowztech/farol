@@ -4,6 +4,14 @@ Notable changes to Farol. The format follows [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+### Added
+
+- Any agent that runs in a terminal can be added in Settings → Agents → Other agents, by its name and the command that starts it. It shows up in New Task, tasks for later, `farol task --agent` and the phone. The task goes last on the command, or where it says `"$FAROL_TASK"`.
+
+### Fixed
+
+- A New Task with OpenCode starts it on the task. OpenCode took the task for the folder to open.
+
 ## [0.75.1] - 2026-12-27
 
 Your latest idle session is on top of the list on your phone.

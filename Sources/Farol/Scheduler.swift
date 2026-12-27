@@ -111,7 +111,7 @@ final class Scheduler: ObservableObject {
             allow(id)
         }
         let now = Date.now
-        guard let agent = AgentFolder.choice(schedule.agent, in: AgentFolder.find()) else {
+        guard let agent = AgentChoice.choice(schedule.agent, in: AgentChoice.all()) else {
             return update(id) { saved in
                 saved.since = now
                 saved.failure = "No agent is connected. Connect one in Settings → Agents."

@@ -205,14 +205,14 @@ final class AgentControl {
             return connection.reply(ControlReply.failed("Say which repository with --repo, since this command runs outside a Farol session."))
         }
         let callerAgent = calling.flatMap { session in session.panes.terminals.first { $0.id == caller }.flatMap(session.agent) }
-        let folders = AgentFolder.find()
-        let wanted = (agent ?? callerAgent)?.lowercased()
-        guard let folder = folders.first(where: { [$0.kind.rawValue, $0.id.lowercased(), $0.label.lowercased()].contains(wanted) }) ?? (agent == nil ? folders.first : nil) else {
-            return connection.reply(ControlReply.failed(agent.map { "No agent is called \($0). Use \(AgentFolder.Kind.allCases.map(\.rawValue).joined(separator: ", ")), connected in Settings → Agents." }
+        let choices = AgentChoice.all()
+        guard let choice = (agent ?? callerAgent).flatMap({ AgentChoice.named($0, in: choices) }) ?? (agent == nil ? choices.first : nil) else {
+            let names = AgentFolder.Kind.allCases.map(\.rawValue) + CustomAgent.saved().map(\.name)
+            return connection.reply(ControlReply.failed(agent.map { "No agent is called \($0). Use \(names.joined(separator: ", ")), from Settings → Agents." }
                 ?? "Connect an agent in Settings → Agents first."))
         }
         // Opened beside the one on screen, so an agent's task never takes the window from you.
-        store.startTask(text, in: [directory], with: folder, copyEnvironmentFiles: worktrees.copyEnvironmentFiles,
+        store.startTask(text, in: [directory], with: choice, copyEnvironmentFiles: worktrees.copyEnvironmentFiles,
                         fromDefaultBranch: worktrees.startFromDefaultBranch, select: false) { [weak self] result in
             guard let self else { return }
             switch result {

@@ -32,8 +32,8 @@ struct NewTaskSheet: View {
     let close: () -> Void
 
     @AppStorage("newTask.agent") private var agent = AgentFolder.Kind.claude.rawValue
-    /// Every agent config folder found, so each account is a choice.
-    @State private var folders = AgentFolder.find()
+    /// Every agent config folder found, so each account is a choice, then the agents added by their command.
+    @State private var choices = AgentChoice.all()
     @State private var task = ""
     /// Files and pictures for the agent, pasted or dropped on the task. It gets their paths.
     @State private var attachments: [URL] = []
@@ -113,7 +113,7 @@ struct NewTaskSheet: View {
         !prompt.isEmpty && name != nil && !sources.isEmpty && duplicateRepoName == nil && !checkingRepos && (starts != .later || at > .now)
     }
     private var name: String? { Worktrees.branchName(from: branch) }
-    private var choice: AgentFolder { AgentFolder.choice(agent, in: folders) ?? folders[0] }
+    private var choice: AgentChoice { AgentChoice.choice(agent, in: choices) ?? choices[0] }
     /// The checklist: the folder's repos, or the current repo's neighbours once you ask to add some.
     private var listed: [String] {
         let nearby: [String]
@@ -523,16 +523,16 @@ struct NewTaskSheet: View {
 
     private func agentSelect(_ p: Palette) -> some View {
         SheetSelect(palette: p, open: $pickingAgent) {
-            ToolTile(agent: choice.kind, size: 18)
+            ToolTile(choice: choice, size: 18)
             Text(choice.label)
         } choices: {
             VStack(spacing: 1) {
-                ForEach(folders, id: \.id) { option in
+                ForEach(choices, id: \.id) { option in
                     SheetChoice(palette: p) {
                         agent = option.id
                         pickingAgent = false
                     } label: {
-                        ToolTile(agent: option.kind, size: 16)
+                        ToolTile(choice: option, size: 16)
                         Text(option.label)
                         Spacer()
                         if option.id == choice.id { Image(systemName: "checkmark").font(.system(size: 11, weight: .semibold)) }
@@ -550,13 +550,13 @@ struct NewTaskSheet: View {
             let title = picked?.summary ?? text.components(separatedBy: .newlines).first ?? name
             // The repo itself, not a worktree you happen to be in, which may be gone by the next run.
             var task = Schedule(name: String(title.prefix(48)), task: prompt, repos: sources.map { $0 == directory ? root ?? $0 : $0 },
-                                branch: name, agent: choice.isDefault ? choice.kind.rawValue : choice.id,
+                                branch: name, agent: choice.saved,
                                 weekdays: starts == .repeats ? weekdays : Schedule.everyDay, hour: hour, minute: minute, since: .now)
             if starts == .later { task.once = at }
             close()
             return schedule(task)
         }
-        let command = choice.command() + " \"$\(NewTask.variable)\""
+        let command = choice.taskCommand
         close()
         // The worktree may fail and show why, which needs this sheet gone first.
         DispatchQueue.main.async { [sources, prompt] in start(name, command, prompt, sources) }

@@ -61,9 +61,9 @@ public struct AgentFolder: Equatable, Hashable {
             return claude ? "@\(shown)#L\(span)" : "\(shown):\(span)"
         }
 
-        /// What starts it on a first prompt, as words for a shell.
-        func prompt(_ task: String) -> [String] {
-            (self == .opencode ? ["--prompt"] : []) + [NewTask.shellQuoted(task)]
+        /// What starts it on a first prompt, already quoted for a shell. OpenCode reads a bare word as the project to open.
+        func prompt(_ quoted: String) -> [String] {
+            (self == .opencode ? ["--prompt"] : []) + [quoted]
         }
 
         /// What picks a conversation up where it stopped, as words for a shell.
@@ -128,7 +128,12 @@ public struct AgentFolder: Equatable, Hashable {
     /// Starts the agent on this folder, with `task` as its first prompt when there is one.
     /// The default folder starts plainly, since the agent finds it by itself.
     public func command(task: String? = nil) -> String {
-        line(task.map(kind.prompt) ?? [])
+        line(task.map { kind.prompt(NewTask.shellQuoted($0)) } ?? [])
+    }
+
+    /// Starts the agent on the task the shell holds in `$FAROL_TASK`, which can run too long to type.
+    public var taskCommand: String {
+        line(kind.prompt("\"$\(NewTask.variable)\""))
     }
 
     /// Picks up the conversation `id` where it stopped. Run in the folder it started in, where Claude Code looks for it.

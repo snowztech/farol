@@ -29,6 +29,9 @@ struct SettingsPage: View {
     /// One setup per agent config folder, with each one's state by id.
     @State private var agentSetups: [AgentSetup] = []
     @State private var agentFolders = AgentFolder.find()
+    @State private var customAgents = CustomAgent.saved()
+    @State private var newAgentName = ""
+    @State private var newAgentCommand = ""
     @State private var setups: [String: AgentSetup.State] = [:]
     @State private var agentChange: AgentChange?
     @State private var agentError: String?
@@ -397,6 +400,30 @@ struct SettingsPage: View {
             ForEach(Array(agentSetups.enumerated()), id: \.element.id) { agentRow($0.element, in: agentFolders[$0.offset], p) }
         }
 
+        GroupTitle(title: "Other agents",
+                   detail: "Any agent that runs in a terminal, by the command that starts it. It shows as waiting when it rings the bell, and can report more with farol status.",
+                   palette: p)
+        Card(palette: p) {
+            ForEach(customAgents, id: \.name) { agent in
+                Row(title: agent.name, detail: agent.command, mono: true, icon: ToolTile(choice: .custom(agent), size: 26), palette: p) {
+                    ShipButton(title: "Remove", busy: false, palette: p) {
+                        customAgents.removeAll { $0.name == agent.name }
+                        CustomAgent.save(customAgents)
+                    }
+                }
+            }
+            Row(title: customAgents.isEmpty ? "Add an agent" : "Add another agent",
+                detail: "New Task and farol task start it with the task last, or where the command says \"$FAROL_TASK\".",
+                palette: p) {
+                HStack(spacing: 8) {
+                    TextField("Name", text: $newAgentName).textFieldStyle(.roundedBorder).frame(width: 100)
+                    TextField("For example gemini", text: $newAgentCommand).textFieldStyle(.roundedBorder).frame(width: 160)
+                        .onSubmit(addAgent)
+                    ShipButton(title: "Add", busy: false, palette: p, action: addAgent).disabled(newAgent == nil)
+                }
+            }
+        }
+
         GroupTitle(title: "Agents working together", palette: p)
         Card(palette: p) {
             Row(title: "Let agents start tasks and message sessions",
@@ -458,6 +485,7 @@ struct SettingsPage: View {
                 Picker("", selection: startPreset) {
                     Text("Shell").tag("")
                     ForEach(agentFolders, id: \.id) { Text($0.label).tag($0.command()) }
+                    ForEach(customAgents, id: \.name) { Text($0.name).tag($0.command) }
                     Text("Custom").tag(Self.custom)
                 }
                 .labelsHidden()
@@ -757,7 +785,23 @@ struct SettingsPage: View {
     private static let custom = "custom"
 
     private var isCustomStart: Bool {
-        !([""] + agentFolders.map { $0.command() }).contains(agents.startCommand)
+        !([""] + agentFolders.map { $0.command() } + customAgents.map(\.command)).contains(agents.startCommand)
+    }
+
+    /// The agent the two fields make, once both say something and the name is new.
+    private var newAgent: CustomAgent? {
+        let agent = CustomAgent(name: newAgentName.trimmingCharacters(in: .whitespaces), command: newAgentCommand.trimmingCharacters(in: .whitespaces))
+        guard !agent.name.isEmpty, !agent.command.isEmpty, !AgentChoice.all(folders: agentFolders, custom: customAgents).contains(where: { $0.label == agent.name })
+        else { return nil }
+        return agent
+    }
+
+    private func addAgent() {
+        guard let agent = newAgent else { return }
+        customAgents.append(agent)
+        CustomAgent.save(customAgents)
+        newAgentName = ""
+        newAgentCommand = ""
     }
 
     /// The picker shows a preset, and "Custom" reveals a field for any other command.

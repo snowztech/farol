@@ -64,7 +64,7 @@ struct ForgeIcon: View {
 
     static let jiraBlue = Color(red: 0.15, green: 0.52, blue: 1)
     static let linearIndigo = Color(red: 0.37, green: 0.42, blue: 0.82)
-    private static let graphite = Color(white: 0.32)
+    static let graphite = Color(white: 0.32)
 
     private static func mark(viewBox: Int, path: String) -> NSImage {
         let svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 \(viewBox) \(viewBox)\"><path d=\"\(path)\"/></svg>"
@@ -94,11 +94,22 @@ struct ToolTile: View {
     private let icon: ForgeIcon?
     /// A language's mark instead, from the file icons, for a language server's row.
     private var file: String?
+    /// A symbol instead, for an agent added by its command, which has no mark of its own.
+    private var symbol: String?
     private let color: Color
     private let size: CGFloat
 
     init(agent: AgentFolder.Kind, size: CGFloat = 20) {
         (icon, color, self.size) = (ForgeIcon(agent: agent, size: size * 0.6), ForgeIcon.color(agent: agent), size)
+    }
+
+    init(choice: AgentChoice, size: CGFloat = 20) {
+        self.size = size
+        if let kind = choice.kind {
+            (icon, color) = (ForgeIcon(agent: kind, size: size * 0.6), ForgeIcon.color(agent: kind))
+        } else {
+            (icon, symbol, color) = (nil, "terminal", ForgeIcon.graphite)
+        }
     }
 
     init(kind: Forge.Kind, size: CGFloat = 20) {
@@ -122,6 +133,8 @@ struct ToolTile: View {
         Tile(color: color, size: size) {
             if let file {
                 FileIcon(path: file, size: size * 1.05, fit: size * 0.72).font(.system(size: size * 0.5, weight: .semibold))
+            } else if let symbol {
+                Image(systemName: symbol).font(.system(size: size * 0.45, weight: .semibold))
             } else {
                 icon
             }
