@@ -4,6 +4,10 @@ Notable changes to Farol. The format follows [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+## [0.75.1] - 2026-12-27
+
+Your latest idle session is on top of the list on your phone.
+
 ### Fixed
 
 - Idle sessions reached the phone with no time, so it could not list the latest first. Farol now tells it when each one's agent last worked, also after a restart.
@@ -1505,7 +1509,8 @@ The first tagged version. Build it from source with `make install`. Signed downl
 - The search bar's field no longer collapses, and its buttons are centered.
 - Settings controls line up on the same edge.
 
-[Unreleased]: https://github.com/snowztech/farol/compare/v0.75.0...HEAD
+[Unreleased]: https://github.com/snowztech/farol/compare/v0.75.1...HEAD
+[0.75.1]: https://github.com/snowztech/farol/releases/tag/v0.75.1
 [0.75.0]: https://github.com/snowztech/farol/releases/tag/v0.75.0
 [0.74.0]: https://github.com/snowztech/farol/releases/tag/v0.74.0
 [0.73.0]: https://github.com/snowztech/farol/releases/tag/v0.73.0
