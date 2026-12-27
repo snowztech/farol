@@ -179,6 +179,18 @@ private let codexLog = [
     #expect(ClaudeLog.messages(in: ["type": "user", "message": ["content": [["type": "text", "text": "[Request interrupted by user for tool use]"]]]], id: "u2").isEmpty)
 }
 
+/// Resuming a conversation writes records of its own after the last turn, which are not work.
+@Test func theLastTurnIsWhenTheAgentLastWorked() throws {
+    let turn = #"{"parentUuid":"u1","type":"assistant","uuid":"a1","timestamp":"2026-10-17T10:00:01.000Z","message":{"role":"assistant","content":[]}}"#
+    let resumed = #"{"type":"system","timestamp":"2026-10-19T08:00:00.000Z"}"#
+    let at = try #require(ISO8601DateFormatter().date(from: "2026-10-17T10:00:01Z"))
+    #expect(Transcript.lastTurn(log: try file([turn, resumed, #"{"type":"permission-mode"}"#]).path) == at)
+    let codex = #"{"type":"response_item","timestamp":"2026-10-17T10:00:01.000Z","payload":{"type":"message"}}"#
+    #expect(Transcript.lastTurn(log: try file([codex]).path) == at)
+    #expect(Transcript.lastTurn(log: try file([resumed]).path) == nil)
+    #expect(Transcript.lastTurn(log: "/nowhere.jsonl") == nil)
+}
+
 @Test func marksAClaudeCodeToolYouSaidNoToOrThatFailed() throws {
     let url = try file([
         #"{"parentUuid":null,"type":"user","uuid":"u1","message":{"role":"user","content":"touch a and b"}}"#,

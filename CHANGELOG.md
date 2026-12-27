@@ -4,6 +4,10 @@ Notable changes to Farol. The format follows [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+### Fixed
+
+- Idle sessions reached the phone with no time, so it could not list the latest first. Farol now tells it when each one's agent last worked, also after a restart.
+
 ## [0.75.0] - 2026-12-07
 
 Forgetting your Mac on the phone stops its notifications, even while the Mac is asleep, and scroll bars wear your theme.
