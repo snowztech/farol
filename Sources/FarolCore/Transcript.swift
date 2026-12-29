@@ -98,12 +98,13 @@ public final class Transcript {
         return changed
     }
 
-    /// Codex, Pi and Copilot CLI start their logs with a record of the session, each its own. Claude Code starts with anything else.
+    /// Codex, Pi and Copilot CLI start their logs with a record of the session, each its own, and Antigravity with your first words. Claude Code starts with anything else.
     private static func reader(for line: Data) -> AgentLog {
         switch ((try? JSONSerialization.jsonObject(with: line)) as? [String: Any])?["type"] as? String {
         case "session_meta": CodexLog()
         case "session": PiLog()
         case "session.start": CopilotLog()
+        case "USER_INPUT": AntigravityLog()
         default: ClaudeLog()
         }
     }
@@ -152,12 +153,16 @@ public final class Transcript {
         guard let tail = try? file.readToEnd() else { return nil }
         let dates = ISO8601DateFormatter()
         dates.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        // What Claude Code, Codex, Pi and Copilot CLI call a turn's records.
-        let turns: Set = ["user", "assistant", "response_item", "event_msg", "message", "user.message", "assistant.message"]
+        // Antigravity writes whole seconds.
+        let seconds = ISO8601DateFormatter()
+        // What Claude Code, Codex, Pi, Copilot CLI and Antigravity call a turn's records.
+        let turns: Set = ["user", "assistant", "response_item", "event_msg", "message", "user.message", "assistant.message",
+                          "USER_INPUT", "PLANNER_RESPONSE"]
         for line in tail.split(separator: UInt8(ascii: "\n")).reversed() {
             guard let record = (try? JSONSerialization.jsonObject(with: Data(line))) as? [String: Any],
                   let type = record["type"] as? String, turns.contains(type),
-                  let written = (record["timestamp"] as? String).flatMap(dates.date(from:)) else { continue }
+                  let stamp = (record["timestamp"] ?? record["created_at"]) as? String,
+                  let written = dates.date(from: stamp) ?? seconds.date(from: stamp) else { continue }
             return written
         }
         return nil

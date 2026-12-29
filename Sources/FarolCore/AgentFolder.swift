@@ -6,6 +6,8 @@ public struct AgentFolder: Equatable, Hashable {
     /// The compiler then names each place that has to say how the new agent does it.
     public enum Kind: String, CaseIterable {
         case claude, codex, opencode, pi, copilot
+        /// Antigravity CLI, by the command that starts it.
+        case agy
 
         public var title: String {
             switch self {
@@ -14,16 +16,19 @@ public struct AgentFolder: Equatable, Hashable {
             case .opencode: "OpenCode"
             case .pi: "Pi"
             case .copilot: "Copilot CLI"
+            case .agy: "Antigravity"
             }
         }
 
-        var environmentVariable: String {
+        /// Nil for Antigravity, which names no other folder to use.
+        var environmentVariable: String? {
             switch self {
             case .claude: "CLAUDE_CONFIG_DIR"
             case .codex: "CODEX_HOME"
             case .opencode: "OPENCODE_CONFIG_DIR"
             case .pi: "PI_CODING_AGENT_DIR"
             case .copilot: "COPILOT_HOME"
+            case .agy: nil
             }
         }
 
@@ -35,6 +40,8 @@ public struct AgentFolder: Equatable, Hashable {
             case .opencode: ".config/opencode"
             case .pi: ".pi/agent"
             case .copilot: ".copilot"
+            // Its hooks and skills. Its conversations are in ../antigravity-cli, and Gemini CLI uses ~/.gemini itself.
+            case .agy: ".gemini/config"
             }
         }
 
@@ -46,6 +53,7 @@ public struct AgentFolder: Equatable, Hashable {
             case .opencode: "opencode.json"
             // A folder: Copilot CLI writes no settings file until one is changed, but keeps every conversation here.
             case .copilot: "session-state"
+            case .agy: "config.json"
             }
         }
 
@@ -67,11 +75,11 @@ public struct AgentFolder: Equatable, Hashable {
         }
 
         /// What starts it on a first prompt, already quoted for a shell. OpenCode reads a bare word as the project to open.
-        /// Copilot CLI answers a bare prompt once and quits, so `-i` keeps it open.
+        /// Copilot CLI answers a bare prompt once and quits, so `-i` keeps it open. Antigravity refuses a bare prompt.
         func prompt(_ quoted: String) -> [String] {
             switch self {
             case .opencode: ["--prompt", quoted]
-            case .copilot: ["-i", quoted]
+            case .copilot, .agy: ["-i", quoted]
             case .claude, .codex, .pi: [quoted]
             }
         }
@@ -85,6 +93,7 @@ public struct AgentFolder: Equatable, Hashable {
             case .opencode, .pi: ["--session", quoted]
             // Its id is optional, so it has to be joined to the flag.
             case .copilot: ["--resume=" + quoted]
+            case .agy: ["--conversation", quoted]
             }
         }
 
@@ -106,13 +115,15 @@ public struct AgentFolder: Equatable, Hashable {
     }
 
     /// The folder a conversation's log is in: `<folder>/projects/<project>/<id>.jsonl` for Claude Code, `<folder>/sessions/<y>/<m>/<d>/<file>.jsonl` for Codex.
-    /// Pi writes `<folder>/sessions/<project>/<file>.jsonl`, Copilot CLI `<folder>/session-state/<id>/events.jsonl`.
+    /// Pi writes `<folder>/sessions/<project>/<file>.jsonl`, Copilot CLI `<folder>/session-state/<id>/events.jsonl`, Antigravity `~/.gemini/antigravity-cli/brain/<id>/…`.
     /// Read by position, so a config folder that is itself inside a `projects` or `sessions` folder isn't mistaken for the other agent.
     public init?(log: String) {
         let file = URL(fileURLWithPath: log)
         // Rebuilt from the path, which drops the trailing slash that would make it unequal to the same folder found elsewhere.
         func up(_ levels: Int) -> URL { URL(fileURLWithPath: (0..<levels).reduce(file) { url, _ in url.deletingLastPathComponent() }.path) }
-        if up(2).lastPathComponent == "session-state" {
+        if up(4).lastPathComponent == "brain", up(5).lastPathComponent == "antigravity-cli" {
+            self.init(kind: .agy, directory: up(6).appendingPathComponent("config"))
+        } else if up(2).lastPathComponent == "session-state" {
             self.init(kind: .copilot, directory: up(3))
         } else if up(2).lastPathComponent == "projects" {
             self.init(kind: .claude, directory: up(3))
@@ -160,7 +171,8 @@ public struct AgentFolder: Equatable, Hashable {
     }
 
     private var launcher: String {
-        isDefault ? kind.rawValue : "\(kind.environmentVariable)=\(NewTask.shellQuoted(directory.path)) \(kind.rawValue)"
+        guard !isDefault, let variable = kind.environmentVariable else { return kind.rawValue }
+        return "\(variable)=\(NewTask.shellQuoted(directory.path)) \(kind.rawValue)"
     }
 
     /// The default folder, every `<default>-*` folder beside it that holds the agent's config file, and the folder the environment names.
@@ -173,11 +185,12 @@ public struct AgentFolder: Equatable, Hashable {
             let prefix = base.lastPathComponent + "-"
             let names = (try? manager.contentsOfDirectory(atPath: base.deletingLastPathComponent().path)) ?? []
             var directories = kind.listedWhenMissing || manager.fileExists(atPath: base.path) ? [base] : []
-            directories += names.sorted()
+            // Another account's folder is used only through the variable, so one without it has none.
+            directories += kind.environmentVariable == nil ? [] : names.sorted()
                 .filter { $0.hasPrefix(prefix) && $0.count > prefix.count }
                 .map { base.deletingLastPathComponent().appendingPathComponent($0, isDirectory: true) }
                 .filter { manager.fileExists(atPath: $0.appendingPathComponent(kind.configFile).path) }
-            if let value = environment[kind.environmentVariable], !value.isEmpty {
+            if let variable = kind.environmentVariable, let value = environment[variable], !value.isEmpty {
                 directories.append(URL(fileURLWithPath: value, isDirectory: true))
             }
             var seen = Set<String>()

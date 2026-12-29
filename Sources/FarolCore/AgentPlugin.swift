@@ -1,13 +1,15 @@
 import Foundation
 
-/// Connects an agent that loads plugins or hooks from a folder, like OpenCode, Pi and Copilot CLI, with one file of Farol's there.
+/// Connects an agent with one file of Farol's in its plugins or hooks folder, or one entry in a shared hooks file, as Antigravity has.
 /// The plugin calls `farol status` with flags, the way any agent can report, so nothing about it is particular to Farol's socket.
-/// Farol owns the file: it rewrites it when its text changes and removes it on Disconnect.
+/// Farol owns what it adds: it rewrites it when its text changes and removes it on Disconnect.
 public struct AgentPlugin {
     public let file: URL
     public let text: String
     /// What the file is, in Settings' words: a plugin, or a hooks file for an agent that loads a folder of them.
     public var noun = "plugin"
+    /// Set when the file is a JSON object shared with your own entries, and Farol owns only the one under this key.
+    public var key: String?
 
     public static func opencode(in folder: AgentFolder) -> AgentPlugin {
         AgentPlugin(file: folder.directory.appendingPathComponent("plugins/farol.js"), text: opencode)
@@ -22,18 +24,51 @@ public struct AgentPlugin {
         AgentPlugin(file: folder.directory.appendingPathComponent("hooks/farol.json"), text: copilot, noun: "hooks file")
     }
 
-    public var isInstalled: Bool { FileManager.default.fileExists(atPath: file.path) }
+    /// Antigravity reads every top-level key of its hooks.json as one named set of hooks, so Farol's is `farol` beside yours.
+    public static func agy(in folder: AgentFolder) -> AgentPlugin {
+        AgentPlugin(file: folder.directory.appendingPathComponent("hooks.json"), text: agy, noun: "hook", key: "farol")
+    }
 
-    public var isCurrent: Bool { (try? String(contentsOf: file, encoding: .utf8)) == text }
+    public var isInstalled: Bool {
+        guard let key else { return FileManager.default.fileExists(atPath: file.path) }
+        return (try? shared())?[key] != nil
+    }
+
+    public var isCurrent: Bool {
+        guard let key else { return (try? String(contentsOf: file, encoding: .utf8)) == text }
+        return ((try? shared())?[key] as? NSDictionary) == (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? NSDictionary
+    }
 
     public func install() throws {
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try text.write(to: file, atomically: true, encoding: .utf8)
+        guard let key else { return try text.write(to: file, atomically: true, encoding: .utf8) }
+        var entries = try shared()
+        entries[key] = try JSONSerialization.jsonObject(with: Data(text.utf8))
+        try write(entries)
     }
 
     public func remove() throws {
-        guard isInstalled else { return }
-        try FileManager.default.removeItem(at: file)
+        guard let key else {
+            guard isInstalled else { return }
+            return try FileManager.default.removeItem(at: file)
+        }
+        var entries = try shared()
+        guard entries.removeValue(forKey: key) != nil else { return }
+        try entries.isEmpty ? FileManager.default.removeItem(at: file) : write(entries)
+    }
+
+    /// The shared file's entries, none when it isn't there. One that isn't a JSON object throws, so yours are never written over.
+    private func shared() throws -> [String: Any] {
+        guard let data = FileManager.default.contents(atPath: file.path), !data.isEmpty else { return [:] }
+        guard let entries = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            throw CocoaError(.fileReadCorruptFile, userInfo: [NSFilePathErrorKey: file.path])
+        }
+        return entries
+    }
+
+    private func write(_ entries: [String: Any]) throws {
+        let data = try JSONSerialization.data(withJSONObject: entries, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
+        try (String(decoding: data, as: UTF8.self) + "\n").write(to: file, atomically: true, encoding: .utf8)
     }
 
     /// Runs `farol status` one report at a time, so a quick "working" then "done" never lands the other way round.
@@ -90,6 +125,20 @@ public struct AgentPlugin {
         let settings: [String: Any] = ["version": 1, "hooks": hooks]
         let data = (try? JSONSerialization.data(withJSONObject: settings, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])) ?? Data()
         return String(decoding: data, as: UTF8.self) + "\n"
+    }()
+
+    /// Only tool events take a matcher, and their handlers sit under it. The others list handlers. Timeouts are in seconds.
+    /// No hook says Antigravity waits on you. It pauses the terminal's progress while it asks, which Farol reads instead.
+    static let agy: String = {
+        func handler(_ status: String) -> [String: Any] { ["type": "command", "command": AgentHooks.command(status), "timeout": 10] }
+        let hooks: [String: Any] = [
+            "SessionStart": [handler("start")],
+            "PreInvocation": [handler("working")],
+            "PostToolUse": [["matcher": ".*", "hooks": [handler("working")]]],
+            "Stop": [handler("done")],
+        ]
+        let data = (try? JSONSerialization.data(withJSONObject: hooks, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])) ?? Data()
+        return String(decoding: data, as: UTF8.self)
     }()
 
     static let opencode = header("OpenCode") + "\n" + report + """

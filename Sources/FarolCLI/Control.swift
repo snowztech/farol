@@ -13,7 +13,7 @@ enum Control {
 
     sessions lists Farol's sessions: id, status, name, agent and branch, and what one waiting asks.
     task starts an agent on a task in a new worktree of this repository, or of --repo, and prints its session.
-    --agent is claude, codex, opencode, pi, copilot, or the name of an agent added in Settings → Agents.
+    --agent is claude, codex, opencode, pi, copilot, agy, or the name of an agent added in Settings → Agents.
     send types a message to the agent in a session, as you would.
     wait returns once the session's agent needs someone or is done, or after the timeout, \(Int(ControlCommand.waitLimit)) seconds unless set.
     read prints the last message of the agent in a session.

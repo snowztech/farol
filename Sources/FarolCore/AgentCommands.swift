@@ -53,8 +53,8 @@ public enum AgentCommands {
             all = ([folder.directory] + (project.map { [$0] } ?? [])).flatMap { base in
                 markdown(in: base.appendingPathComponent("command")) + markdown(in: base.appendingPathComponent("commands"))
             }
-        // ponytail: nothing yet. Copilot CLI keeps skills in <folder>/skills, but how it runs one isn't checked.
-        case .copilot:
+        // ponytail: nothing yet. Copilot CLI and Antigravity keep skills in <folder>/skills, but how each runs one isn't checked.
+        case .copilot, .agy:
             all = []
         case .pi:
             let project = project.map { URL(fileURLWithPath: $0).appendingPathComponent(".pi") }
