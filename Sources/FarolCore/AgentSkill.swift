@@ -1,6 +1,6 @@
 import Foundation
 
-/// A skill that tells the agent how Farol is configured. Claude Code, Codex, OpenCode and Pi read the same format.
+/// A skill that tells the agent how Farol is configured. Claude Code, Codex, OpenCode, Pi, Copilot CLI and Antigravity read the same format.
 /// The agent loads only its description until someone asks about Farol, so it costs almost no context.
 public struct AgentSkill {
     public let file: URL
@@ -59,7 +59,7 @@ public struct AgentSkill {
     Everything else is kept by the app, where only the user can change it, in Settings (⌘,). For these, tell the user where to click:
 
     - Appearance: picking the theme and Match system appearance, both written to `theme` in the config file, then the panel style, the app icon, animations, grouping sessions by project and the run button on panes.
-    - Agents: connecting Claude Code, Codex, OpenCode and Pi, one row per account, notifications, the Dock badge, the menu bar lighthouse or the status panel at the notch or screen edge, what new sessions start with, whether agent conversations resume when Farol opens, and letting agents start tasks and message sessions.
+    - Agents: connecting Claude Code, Codex, OpenCode, Pi, Copilot CLI and Antigravity, one row per account, notifications, the Dock badge, the menu bar lighthouse or the status panel at the notch or screen edge, what new sessions start with, whether agent conversations resume when Farol opens, and letting agents start tasks and message sessions.
     - Editor: the language servers behind go to definition and find references with ⌘-click, errors underlined as the user types, and a name's type on hover, one switch per language: Go, TypeScript and JavaScript, Vue, Python, Rust, Swift, and C, C++ and Objective-C. A missing server installs from its row.
     - Worktrees: copying ignored `.env` files into each new worktree.
     - Integrations: the `gh`, `glab`, jira-cli and Linear CLI (`linear`) accounts, and which Jira tickets New Task lists.
@@ -67,14 +67,14 @@ public struct AgentSkill {
 
     ## Agent status
 
-    Claude Code and Codex report working, waiting and done through the hooks that Settings → Agents adds, and OpenCode and Pi through a plugin it adds. Any other agent or script in a Farol session can report with `"$FAROL_CLI" status working`, `waiting`, `done` or `clear`, and add `--asking "<what it waits on>"`, `--tool <name>`, `--prompt "<what you asked>"` or `--session <id> --log <file>` for its conversation. `$FAROL_CLI` is unset outside Farol. A session that stays idle usually needs its agent connected in Settings → Agents, then restarted.
+    Claude Code and Codex report working, waiting and done through the hooks that Settings → Agents adds, OpenCode and Pi through a plugin it adds, Copilot CLI through a hooks file it adds, and Antigravity through a hook it adds to `~/.gemini/config/hooks.json`. Any other agent or script in a Farol session can report with `"$FAROL_CLI" status working`, `waiting`, `done` or `clear`, and add `--asking "<what it waits on>"`, `--tool <name>`, `--prompt "<what you asked>"` or `--session <id> --log <file>` for its conversation. `$FAROL_CLI` is unset outside Farol. A session that stays idle usually needs its agent connected in Settings → Agents, then restarted.
 
     ## Other sessions and agents
 
     The `farol` command, in every Farol pane, drives Farol. Where `farol` is not found, `"$FAROL_CLI"` is the same command.
 
     - `farol sessions` lists the sessions: id, status, name, agent and branch, and what one that waits asks. `(you)` marks your own. `--json` gives every field.
-    - `farol task <what to do> [--agent claude|codex] [--repo <folder>]` starts an agent on the task in a new worktree of this repository, on a new branch, and prints its session. It opens beside the user's, without taking their window.
+    - `farol task <what to do> [--agent <name>] [--repo <folder>]` starts an agent on the task, `claude`, `codex`, `opencode`, `pi` or one the user added in Settings → Agents, in a new worktree of this repository, on a new branch, and prints its session. It opens beside the user's, without taking their window.
     - `farol wait <session>` returns once that session's agent is done or needs someone, after 9 minutes at most. Exit code 2 means it still works: run it again.
     - `farol read <session>` prints its agent's last message.
     - `farol send <session> <message>` types a message to its agent. Farol refuses one that waits for someone, since that answer is the user's.

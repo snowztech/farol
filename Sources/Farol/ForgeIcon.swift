@@ -29,6 +29,8 @@ struct ForgeIcon: View {
         case .codex: Self.openai
         case .opencode: Self.opencode
         case .pi: Self.pi
+        case .copilot: Self.copilot
+        case .agy: Self.antigravity
         }
         self.size = size
     }
@@ -51,6 +53,8 @@ struct ForgeIcon: View {
     // OpenCode's square within a square, drawn here rather than copied.
     private static let opencode = mark(viewBox: 24, path: "M4 2h16v20H4zM8 6v12h8V6z")
     // Pi's own mark, from the favicon at pi.dev.
+    private static let antigravity = mark(viewBox: 24, path: "M21.751 22.607c1.34 1.005 3.35.335 1.508-1.508C17.73 15.74 18.904 1 12.037 1 5.17 1 6.342 15.74.815 21.1c-2.01 2.009.167 2.511 1.507 1.506 5.192-3.517 4.857-9.714 9.715-9.714 4.857 0 4.522 6.197 9.714 9.715z")
+    private static let copilot = mark(viewBox: 16, path: "M7.998 15.035c-4.562 0-7.873-2.914-7.998-3.749V9.338c.085-.628.677-1.686 1.588-2.065.013-.07.024-.143.036-.218.029-.183.06-.384.126-.612-.201-.508-.254-1.084-.254-1.656 0-.87.128-1.769.693-2.484.579-.733 1.494-1.124 2.724-1.261 1.206-.134 2.262.034 2.944.765.05.053.096.108.139.165.044-.057.094-.112.143-.165.682-.731 1.738-.899 2.944-.765 1.23.137 2.145.528 2.724 1.261.566.715.693 1.614.693 2.484 0 .572-.053 1.148-.254 1.656.066.228.098.429.126.612.012.076.024.148.037.218.924.385 1.522 1.471 1.591 2.095v1.872c0 .766-3.351 3.795-8.002 3.795Zm0-1.485c2.28 0 4.584-1.11 5.002-1.433V7.862l-.023-.116c-.49.21-1.075.291-1.727.291-1.146 0-2.059-.327-2.71-.991A3.222 3.222 0 0 1 8 6.303a3.24 3.24 0 0 1-.544.743c-.65.664-1.563.991-2.71.991-.652 0-1.236-.081-1.727-.291l-.023.116v4.255c.419.323 2.722 1.433 5.002 1.433ZM6.762 2.83c-.193-.206-.637-.413-1.682-.297-1.019.113-1.479.404-1.713.7-.247.312-.369.789-.369 1.554 0 .793.129 1.171.308 1.371.162.181.519.379 1.442.379.853 0 1.339-.235 1.638-.54.315-.322.527-.827.617-1.553.117-.935-.037-1.395-.241-1.614Zm4.155-.297c-1.044-.116-1.488.091-1.681.297-.204.219-.359.679-.242 1.614.091.726.303 1.231.618 1.553.299.305.784.54 1.638.54.922 0 1.28-.198 1.442-.379.179-.2.308-.578.308-1.371 0-.765-.123-1.242-.37-1.554-.233-.296-.693-.587-1.713-.7Z M6.25 9.037a.75.75 0 0 1 .75.75v1.501a.75.75 0 0 1-1.5 0V9.787a.75.75 0 0 1 .75-.75Zm4.25.75v1.501a.75.75 0 0 1-1.5 0V9.787a.75.75 0 0 1 1.5 0Z")
     private static let pi = mark(viewBox: 560, path: "M420 280H280V140H0V0H420V280ZM560 560H420V280H560V560ZM140 560H0V140H140V280H280V420H140V560Z")
 
     /// Each maker's own color, so the tile is known at a glance. The ones whose mark is black and white get graphite.
@@ -64,7 +68,7 @@ struct ForgeIcon: View {
 
     static let jiraBlue = Color(red: 0.15, green: 0.52, blue: 1)
     static let linearIndigo = Color(red: 0.37, green: 0.42, blue: 0.82)
-    private static let graphite = Color(white: 0.32)
+    static let graphite = Color(white: 0.32)
 
     private static func mark(viewBox: Int, path: String) -> NSImage {
         let svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 \(viewBox) \(viewBox)\"><path d=\"\(path)\"/></svg>"
@@ -94,11 +98,22 @@ struct ToolTile: View {
     private let icon: ForgeIcon?
     /// A language's mark instead, from the file icons, for a language server's row.
     private var file: String?
+    /// A symbol instead, for an agent added by its command, which has no mark of its own.
+    private var symbol: String?
     private let color: Color
     private let size: CGFloat
 
     init(agent: AgentFolder.Kind, size: CGFloat = 20) {
         (icon, color, self.size) = (ForgeIcon(agent: agent, size: size * 0.6), ForgeIcon.color(agent: agent), size)
+    }
+
+    init(choice: AgentChoice, size: CGFloat = 20) {
+        self.size = size
+        if let kind = choice.kind {
+            (icon, color) = (ForgeIcon(agent: kind, size: size * 0.6), ForgeIcon.color(agent: kind))
+        } else {
+            (icon, symbol, color) = (nil, "terminal", ForgeIcon.graphite)
+        }
     }
 
     init(kind: Forge.Kind, size: CGFloat = 20) {
@@ -122,6 +137,8 @@ struct ToolTile: View {
         Tile(color: color, size: size) {
             if let file {
                 FileIcon(path: file, size: size * 1.05, fit: size * 0.72).font(.system(size: size * 0.5, weight: .semibold))
+            } else if let symbol {
+                Image(systemName: symbol).font(.system(size: size * 0.45, weight: .semibold))
             } else {
                 icon
             }

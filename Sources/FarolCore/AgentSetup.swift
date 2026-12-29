@@ -31,6 +31,8 @@ public struct AgentSetup {
             case .codex: codex(config: folder.directory.appendingPathComponent("config.toml"), hooks: .codex(in: folder))
             case .opencode: plugin(.opencode(in: folder), for: folder)
             case .pi: plugin(.pi(in: folder), for: folder)
+            case .copilot: plugin(.copilot(in: folder), for: folder)
+            case .agy: plugin(.agy(in: folder), for: folder)
             }
         }
     }
@@ -50,12 +52,15 @@ public struct AgentSetup {
         // Beside the config file, as for the other agents: `<folder>/skills/farol`.
         let skill = AgentSkill(nextTo: folder.directory.appendingPathComponent(folder.kind.configFile))
         let title = folder.kind.title
+        // A hook of Farol's in a file of yours, or a file of Farol's own.
+        let added = plugin.key.map { "a \(plugin.noun) named \($0) to \(tilde(plugin.file))" } ?? "a \(plugin.noun), \(tilde(plugin.file)),"
+        let removed = plugin.key == nil ? "its \(plugin.noun)" : "its \(plugin.noun) from \(tilde(plugin.file))"
         var setup = AgentSetup(
             name: folder.label,
             id: plugin.file.path,
             file: plugin.file,
-            connectMessage: "Farol adds a plugin, \(tilde(plugin.file)), that tells it when \(title) is working, waiting or done, and a skill in \(tilde(skill.file.deletingLastPathComponent())) so \(title) can change Farol's settings when you ask. Nothing else in your config changes. \(title) sessions that are already open need a restart to load the plugin.",
-            disconnectMessage: "The sidebar stops showing when \(title) is working, waiting or done, and Farol stops notifying you. \(title) keeps working as before. Farol removes its plugin and its skill.",
+            connectMessage: "Farol adds \(added) that tells it when \(title) is working, waiting or done, and a skill in \(tilde(skill.file.deletingLastPathComponent())) so \(title) can change Farol's settings when you ask. Nothing else in your config changes. \(title) sessions that are already open need a restart to load the \(plugin.noun).",
+            disconnectMessage: "The sidebar stops showing when \(title) is working, waiting or done, and Farol stops notifying you. \(title) keeps working as before. Farol removes \(removed) and its skill.",
             state: { plugin.isInstalled ? .connected : .disconnected },
             connect: {
                 try plugin.install()

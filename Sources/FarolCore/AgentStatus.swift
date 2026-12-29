@@ -50,10 +50,15 @@ public struct StatusMessage: Codable, Equatable, Sendable {
     public static let flags: Set = ["--asking", "--tool", "--prompt", "--session", "--log"]
 
     /// The words of a prompt hook's input. Nil for any other hook.
+    /// Antigravity has no prompt hook: its first model call of a turn carries what you asked.
     public static func prompt(hookInput: Data) -> String? {
-        guard let input = (try? JSONSerialization.jsonObject(with: hookInput)) as? [String: Any],
-              input["hook_event_name"] as? String == "UserPromptSubmit",
-              let prompt = (input["prompt"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !prompt.isEmpty else { return nil }
+        guard let input = (try? JSONSerialization.jsonObject(with: hookInput)) as? [String: Any] else { return nil }
+        let words: Any? = switch (input["hook_event_name"] ?? input["hookEventName"]) as? String {
+        case "UserPromptSubmit": input["prompt"]
+        case "PreInvocation" where input["invocationNum"] as? Int == 0: input["lastUserInput"]
+        default: nil
+        }
+        guard let prompt = (words as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !prompt.isEmpty else { return nil }
         return prompt
     }
 }
@@ -132,10 +137,11 @@ public struct AgentConversation: Codable, Equatable, Sendable {
         self.log = log
     }
 
-    /// From a hook's input, which Claude Code writes as JSON with `session_id` and `transcript_path`. Nil for anything else.
+    /// From a hook's input, which Claude Code writes as JSON with `session_id` and `transcript_path`, and Antigravity in camel case. Nil for anything else.
     public init?(hookInput: Data) {
         guard let input = (try? JSONSerialization.jsonObject(with: hookInput)) as? [String: Any],
-              let id = input["session_id"] as? String, let log = input["transcript_path"] as? String, !id.isEmpty, !log.isEmpty else { return nil }
+              let id = (input["session_id"] ?? input["conversationId"]) as? String,
+              let log = (input["transcript_path"] ?? input["transcriptPath"]) as? String, !id.isEmpty, !log.isEmpty else { return nil }
         self.init(id: id, log: log)
     }
 }

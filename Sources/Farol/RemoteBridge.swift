@@ -527,7 +527,7 @@ final class RemoteBridge: ObservableObject {
             activityTargets.append(ActivityTarget(device: device.key, token: token, sandbox: sandbox))
             updateActivities()
         case .options:
-            let agents = AgentFolder.find()
+            let agents = AgentChoice.all()
             tell(.options(projects: projects.map { RemoteChoice(id: $0, name: $0 == NSHomeDirectory() ? "Home" : URL(fileURLWithPath: $0).lastPathComponent) },
                           agents: agents.map { RemoteChoice(id: $0.id, name: $0.label) }, agent: agents.first?.id), id)
         case .open(let project, let agent):
@@ -728,11 +728,11 @@ final class RemoteBridge: ObservableObject {
     /// A new session in a project, like a new tab: the agent running in it, or a plain shell.
     private func open(_ command: RemoteCommand, by device: PairedDevice, in project: String, with agent: String?, from id: UInt32) {
         if let session = opened[command.id] { return tell(.opened(command: command.id, session: session), id) }
-        let folder = agent.flatMap { agent in AgentFolder.find().first { $0.id == agent } }
-        guard projects.contains(project), agent == nil || folder != nil else {
+        let choice = agent.flatMap { agent in AgentChoice.all().first { $0.id == agent } }
+        guard projects.contains(project), agent == nil || choice != nil else {
             return tell(.refused(command: command.id, reason: "The Mac could not open that session. Pick the project again and retry."), id)
         }
-        let pane = store.create(directory: project, run: folder?.command()).panes.focused.id
+        let pane = store.create(directory: project, run: choice?.command).panes.focused.id
         opened[command.id] = pane
         tell(.opened(command: command.id, session: pane), id)
         tick()
@@ -747,11 +747,11 @@ final class RemoteBridge: ObservableObject {
         if let session = opened[command.id] { return tell(.opened(command: command.id, session: session), id) }
         guard !startingTasks.contains(command.id) else { return }
         let words = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard projects.contains(project), let folder = AgentFolder.find().first(where: { $0.id == agent }), !words.isEmpty else {
+        guard projects.contains(project), let choice = AgentChoice.all().first(where: { $0.id == agent }), !words.isEmpty else {
             return tell(.refused(command: command.id, reason: "The Mac could not start that task. Pick the project again and retry."), id)
         }
         startingTasks.insert(command.id)
-        store.startTask(words, in: [project], with: folder, copyEnvironmentFiles: worktrees.copyEnvironmentFiles,
+        store.startTask(words, in: [project], with: choice, copyEnvironmentFiles: worktrees.copyEnvironmentFiles,
                         fromDefaultBranch: worktrees.startFromDefaultBranch, select: false) { [weak self] result in
             guard let self else { return }
             startingTasks.remove(command.id)

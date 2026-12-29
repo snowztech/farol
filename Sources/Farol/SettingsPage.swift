@@ -15,6 +15,8 @@ struct SettingsPage: View {
     @ObservedObject var remote: RemoteBridge
     @ObservedObject var remoteServers: ServerLinks
     let serverCommands: ServerCommands
+    /// Not observed: only an added agent's Edit popover reads it, as it opens.
+    let scheduler: Scheduler
     /// Opens a session with a command typed in, for setting up a tool that asks questions.
     let runInTerminal: (String) -> Void
 
@@ -29,6 +31,9 @@ struct SettingsPage: View {
     /// One setup per agent config folder, with each one's state by id.
     @State private var agentSetups: [AgentSetup] = []
     @State private var agentFolders = AgentFolder.find()
+    @State private var customAgents = CustomAgent.saved()
+    /// The New Task sheet's last choice, kept on an added agent you rename.
+    @AppStorage("newTask.agent") private var newTaskAgent = AgentFolder.Kind.claude.rawValue
     @State private var setups: [String: AgentSetup.State] = [:]
     @State private var agentChange: AgentChange?
     @State private var agentError: String?
@@ -392,9 +397,30 @@ struct SettingsPage: View {
     @ViewBuilder private func agentsSection(_ p: Palette) -> some View {
         Heading(title: "Agents", detail: "Set up your coding agents so Farol can tell you when they need you.", palette: p)
 
-        GroupTitle(title: "Status", first: true, palette: p)
+        // One list: an agent added by its command is an agent like the others, with its state on the right.
+        GroupTitle(title: "Your agents", first: true, palette: p)
         Card(palette: p) {
             ForEach(Array(agentSetups.enumerated()), id: \.element.id) { agentRow($0.element, in: agentFolders[$0.offset], p) }
+            ForEach(customAgents, id: \.name) { agent in
+                Row(title: agent.name, detail: agent.command, mono: true, icon: ToolTile(choice: .custom(agent), size: 26), palette: p) {
+                    AgentFormButton(editing: agent, taken: agentNames, tasks: { scheduler.tasks(on: AgentChoice.custom(agent).id) },
+                                    palette: p) { edited in
+                        customAgents = customAgents.map { $0.name == agent.name ? edited : $0 }
+                        CustomAgent.save(customAgents)
+                        scheduler.moveTasks(from: AgentChoice.custom(agent).id, to: AgentChoice.custom(edited).id)
+                        if newTaskAgent == AgentChoice.custom(agent).id { newTaskAgent = AgentChoice.custom(edited).id }
+                    } remove: {
+                        customAgents.removeAll { $0.name == agent.name }
+                        CustomAgent.save(customAgents)
+                    }
+                }
+            }
+            Row(title: "Add an agent", detail: "Any other terminal agent, or one above with your own flags.", palette: p) {
+                AgentFormButton(taken: agentNames, palette: p) { agent in
+                    customAgents.append(agent)
+                    CustomAgent.save(customAgents)
+                }
+            }
         }
 
         GroupTitle(title: "Agents working together", palette: p)
@@ -458,6 +484,7 @@ struct SettingsPage: View {
                 Picker("", selection: startPreset) {
                     Text("Shell").tag("")
                     ForEach(agentFolders, id: \.id) { Text($0.label).tag($0.command()) }
+                    ForEach(customAgents, id: \.name) { Text($0.name).tag($0.command) }
                     Text("Custom").tag(Self.custom)
                 }
                 .labelsHidden()
@@ -714,11 +741,9 @@ struct SettingsPage: View {
                     SetupState(state: state, palette: p)
                     ShipButton(title: "Update", busy: false, palette: p) { change(agent, connect: true) }
                 }
+            // The button says it isn't connected. A badge beside it would say so twice.
             case .disconnected:
-                HStack(spacing: 12) {
-                    SetupState(state: state, palette: p)
-                    ShipButton(title: "Connect", busy: false, palette: p) { agentChange = AgentChange(agent: agent, connect: true) }
-                }
+                ShipButton(title: "Connect", busy: false, palette: p) { agentChange = AgentChange(agent: agent, connect: true) }
             }
         }
     }
@@ -756,8 +781,10 @@ struct SettingsPage: View {
 
     private static let custom = "custom"
 
+    private var agentNames: [String] { AgentChoice.all(folders: agentFolders, custom: customAgents).map(\.label) }
+
     private var isCustomStart: Bool {
-        !([""] + agentFolders.map { $0.command() }).contains(agents.startCommand)
+        !([""] + agentFolders.map { $0.command() } + customAgents.map(\.command)).contains(agents.startCommand)
     }
 
     /// The picker shows a preset, and "Custom" reveals a field for any other command.
@@ -1375,6 +1402,125 @@ private struct ConnectedPill: View {
         .onClickableHover { hovering = $0 }
         .hoverTip("Disconnect…")
         .accessibilityLabel("Connected. Disconnect")
+    }
+}
+
+/// "Add Agent…", or "Edit…" on an agent you added: a short form in a popover, so the page keeps one row for it.
+/// Editing fills it in and offers Remove, so changing and taking away an agent are in the one place you look.
+private struct AgentFormButton: View {
+    var editing: CustomAgent? = nil
+    /// Names already in the list, which another agent can't take.
+    let taken: [String]
+    /// The tasks for later that run on the agent being edited.
+    var tasks: () -> [String] = { [] }
+    let palette: Palette
+    let save: (CustomAgent) -> Void
+    var remove: (() -> Void)? = nil
+
+    @State private var open = false
+    @State private var name = ""
+    @State private var command = ""
+    @State private var using: [String] = []
+    @FocusState private var focused: Bool
+
+    private var agent: CustomAgent? {
+        let agent = typed
+        guard !agent.name.isEmpty, !agent.command.isEmpty, !isTaken else { return nil }
+        return agent
+    }
+
+    private var isTaken: Bool {
+        let wanted = name.trimmingCharacters(in: .whitespaces)
+        return wanted != editing?.name && taken.contains(wanted)
+    }
+
+    var body: some View {
+        ShipButton(title: editing == nil ? "Add Agent…" : "Edit…", busy: false, palette: palette) {
+            name = editing?.name ?? ""
+            command = editing?.command ?? ""
+            using = tasks()
+            open.toggle()
+        }
+        .popover(isPresented: $open, arrowEdge: .bottom) { form }
+    }
+
+    private var form: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(editing.map { "Edit \($0.name)" } ?? "Add an agent").font(.system(size: 13, weight: .semibold))
+            field("Name", placeholder: "Amp", text: $name).focused($focused)
+            field("Command", placeholder: "amp", text: $command, mono: true)
+            if isTaken {
+                Text("An agent is already called that.").font(.system(size: 11)).foregroundStyle(palette.waiting)
+            }
+            if !typed.command.isEmpty { preview }
+            if !using.isEmpty {
+                Text(using.count == 1
+                    ? "The task \(using[0]) uses this agent. It follows a new name, and stops if you remove the agent."
+                    : "The tasks \(ListFormatter.localizedString(byJoining: using)) use this agent. They follow a new name, and stop if you remove the agent.")
+                    .font(.system(size: 11))
+                    .foregroundStyle(palette.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            HStack(spacing: 8) {
+                if let remove {
+                    ShipButton(title: "Remove", busy: false, palette: palette) {
+                        open = false
+                        remove()
+                    }
+                }
+                Spacer(minLength: 0)
+                ShipButton(title: "Cancel", busy: false, palette: palette) { open = false }
+                ShipButton(title: editing == nil ? "Add" : "Save", busy: agent == nil, palette: palette, action: submit)
+                    .keyboardShortcut(.defaultAction)
+            }
+        }
+        .font(.system(size: 12))
+        .foregroundStyle(palette.text)
+        .padding(12)
+        .frame(width: 300)
+        .background(palette.background)
+        .onAppear { focused = true }
+        .onExitCommand { open = false }
+    }
+
+    private var typed: CustomAgent {
+        CustomAgent(name: name.trimmingCharacters(in: .whitespaces), command: command.trimmingCharacters(in: .whitespaces))
+    }
+
+    /// What a task will run, so where the prompt lands is seen, not explained. Then what Farol will know of it.
+    private var preview: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("A new task runs").foregroundStyle(palette.muted)
+            Text(typed.preview(task: "Fix the login bug"))
+                .font(.system(size: 11, design: .monospaced))
+                .textSelection(.enabled)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 6)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: 6).fill(palette.surface))
+            Text("Prompt in the wrong place? Write $FAROL_TASK where it goes.").foregroundStyle(palette.muted)
+            Text(typed.kind.map { "It reports working, waiting and done like \($0.title), once that's connected above." }
+                ?? "Its dot turns yellow only when it rings the terminal bell.")
+                .foregroundStyle(palette.muted)
+        }
+        .font(.system(size: 11))
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func field(_ label: String, placeholder: String, text: Binding<String>, mono: Bool = false) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(label).font(.system(size: 11)).foregroundStyle(palette.muted)
+            TextField(placeholder, text: text)
+                .textFieldStyle(.roundedBorder)
+                .font(.system(size: 12, design: mono ? .monospaced : .default))
+                .onSubmit(submit)
+        }
+    }
+
+    private func submit() {
+        guard let agent else { return NSSound.beep() }
+        save(agent)
+        open = false
     }
 }
 

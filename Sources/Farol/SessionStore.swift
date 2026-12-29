@@ -36,6 +36,8 @@ final class Session: ObservableObject, Identifiable {
     var ask: PendingAsk?
     /// The program rang the bell or sent a notification while you were elsewhere. Covers agents that report nothing themselves.
     @Published var bellRang = false
+    /// Panes waiting because their program paused its progress, not because a hook said so. Only those does a resume put back to work.
+    var paused: Set<UUID> = []
     /// The host each pane is on over ssh, kept apart from the title so it outlives a program retitling the pane.
     @Published private var remotes: [UUID: RemoteTitle] = [:]
     /// The focused pane is on another machine, where the local folder and its git state don't apply.
@@ -150,6 +152,7 @@ final class Session: ObservableObject, Identifiable {
     }
 
     func apply(_ event: AgentEvent, pane: UUID, request: AgentRequest? = nil) {
+        paused.remove(pane)
         agents[pane, default: AgentActivity()].apply(event)
         switch event {
         // A notification that the agent still waits says nothing new, so what it asks is kept.
@@ -559,7 +562,7 @@ final class SessionStore: ObservableObject {
     /// An agent on `task` in a new worktree of the repository each of `directories` is in, on a branch no other has, with the task as its first prompt.
     /// Several get a task folder, as New Task makes. What `farol task`, the phone and a schedule start, a schedule naming the `branch`.
     /// `done` gets the session and its branch, which the session itself learns only once git answers.
-    func startTask(_ task: String, in directories: [String], with agent: AgentFolder, branch named: String? = nil, copyEnvironmentFiles: Bool,
+    func startTask(_ task: String, in directories: [String], with agent: AgentChoice, branch named: String? = nil, copyEnvironmentFiles: Bool,
                    fromDefaultBranch: Bool = false, select: Bool, done: @escaping (Result<(session: Session, branch: String), Error>) -> Void) {
         DispatchQueue.global(qos: .userInitiated).async {
             let roots = directories.map { Git.repoRoot(of: $0) }
@@ -574,7 +577,7 @@ final class SessionStore: ObservableObject {
             }
             let branch = named.map { NewTask.freeBranch(named: $0, taken: taken) } ?? NewTask.freeBranch(for: task, taken: taken)
             DispatchQueue.main.async { [weak self] in
-                self?.createWorktreeSession(branch: branch, from: repos, run: agent.command() + " \"$\(NewTask.variable)\"",
+                self?.createWorktreeSession(branch: branch, from: repos, run: agent.taskCommand,
                                             environment: [NewTask.variable: task], copyEnvironmentFiles: copyEnvironmentFiles,
                                             fromDefaultBranch: fromDefaultBranch, select: select) {
                     if case .success(let session) = $0 { session.prompts[session.panes.focused.id] = task }
@@ -711,6 +714,7 @@ final class SessionStore: ObservableObject {
             self?.save()
         }
         terminal.onBell = { [weak self, weak session, weak terminal] in self?.flag(session, pane: terminal?.id) }
+        terminal.onProgressPause = { [weak self, weak session, weak terminal] in self?.progress(paused: $0, session, pane: terminal?.id) }
         terminal.onNotification = { [weak self, weak session, weak terminal] _, _ in self?.flag(session, pane: terminal?.id) }
         terminal.onClose = { [weak self, weak session, weak terminal] in
             if let session, let terminal { self?.onPaneExit?(session, terminal) }
@@ -861,6 +865,22 @@ final class SessionStore: ObservableObject {
         } else {
             save()
         }
+    }
+
+    /// Waiting while an agent that reports through hooks pauses its progress, for one like Antigravity with no hook for asking.
+    /// Programs report progress often, so only a change does anything. A pane whose agent reports nothing keeps its bell instead.
+    private func progress(paused: Bool, _ session: Session?, pane: UUID?) {
+        guard let session, let pane, session.agents[pane]?.reports == true else { return }
+        let before = session.activity
+        if paused, session.agents[pane]?.status != .waiting {
+            session.apply(.waiting, pane: pane)
+            session.paused.insert(pane)
+        } else if !paused, session.paused.contains(pane) {
+            session.apply(.working, pane: pane)
+        } else {
+            return
+        }
+        report(session, from: before)
     }
 
     private func flag(_ session: Session?, pane: UUID?) {

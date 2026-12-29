@@ -10,6 +10,8 @@ public final class TerminalView: NSView {
     public var onWorkingDirectoryChange: ((String) -> Void)?
     public var onNotification: ((_ title: String, _ body: String) -> Void)?
     public var onBell: (() -> Void)?
+    /// The program paused or resumed the progress it shows in the terminal. Antigravity pauses it while it asks you something.
+    public var onProgressPause: ((Bool) -> Void)?
     /// A ⌘-clicked link or path, offered to the app first on the next main loop turn. Returns false to let the Mac open it.
     public var onOpenLink: ((String) -> Bool)?
     /// Asks the user to approve a clipboard access. Without it, such requests are denied.
@@ -193,6 +195,8 @@ public final class TerminalView: NSView {
             onNotification?(n.title.map { String(cString: $0) } ?? "", n.body.map { String(cString: $0) } ?? "")
         case GHOSTTY_ACTION_RING_BELL:
             onBell?()
+        case GHOSTTY_ACTION_PROGRESS_REPORT:
+            onProgressPause?(action.action.progress_report.state == GHOSTTY_PROGRESS_STATE_PAUSE)
         case GHOSTTY_ACTION_OPEN_URL:
             let link = action.action.open_url
             guard let ptr = link.url else { return false }

@@ -256,6 +256,7 @@
           <p>Farol finds agent folders such as <code>~/.claude-*</code> and <code>~/.codex-*</code>. Connect each account in Settings, then choose the one you want when starting a task.</p>
 
           <h3>Other agents</h3>
+          <p>Add any other agent, like Aider or Amp, in Settings → Agents → Add an agent: a name and the command that starts it. One of the agents above with your own flags, like <code>claude --model opus</code>, works too and keeps its full status. It shows up in New Task, tasks for later, <code>farol task --agent</code> and the phone. The task goes last on the command, or where it says <code>"$FAROL_TASK"</code>, like <code>gemini -i "$FAROL_TASK"</code>.</p>
           <p>Every Farol session exposes <code>$FAROL_CLI</code>. An agent can report its state with:</p>
           <pre><code>"$FAROL_CLI" status working
 "$FAROL_CLI" status waiting
